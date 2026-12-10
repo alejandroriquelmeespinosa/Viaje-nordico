@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viaje nórdico</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e4a66">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Viaje nórdico">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE travel companion app used on the phone, day by day
+   IDEA the person's chosen format: illustrated city scene + route beside a day card (Japan guide style)
+   PICTURE one drawn scene per city, sticky beside the plan; real map in its own view
+   COLOUR fjord blue ground, ice panels, Norwegian red accent; morning amber, afternoon sea, night indigo
+   TYPE Barlow Semi Condensed + Inter
+   LAYOUT four views (Plan, Ideas, Mapa, Pendientes); laptop top nav, phone bottom nav */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#071b26);--ink:light-dark(#0b2230,#e8f2f6);--mut:light-dark(#4d6674,#9bb4c0);--fj:light-dark(#0e4a66,#0a3346);--sea:light-dark(#0e4a66,#7cc3e0);--ice:light-dark(#e4f1f6,#0f2b39);--line:light-dark(#cde0e8,#1f4050);--red:light-dark(#c8102e,#ff5d70);--ok:light-dark(#0b7a57,#4fd6a0);--amb:light-dark(#9a6200,#ffc56b);--m:light-dark(#8a5a00,#ffc56b);--a:light-dark(#0e6a8f,#7cc3e0);--n:light-dark(#3b3f9c,#a9adff);--warnbg:light-dark(#fdeceb,#2a1716)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+button,select{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:var(--fj);color:#fff;padding:16px max(5vw,16px) 10px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+.top h1{font-size:clamp(30px,5vw,44px)}
+.top p{margin:2px 0 0;color:#cfe6ef;font-size:14px}
+.nav{display:flex;gap:6px}
+.nav a{display:flex;align-items:center;gap:6px;text-decoration:none;color:#cfe6ef;font-weight:600;font-size:15px;padding:8px 14px;border-radius:999px;min-height:40px}
+.nav a[aria-current=page]{background:#fff;color:var(--fj)}
+.nav svg{width:18px;height:18px}
+.status{font-size:12px;color:#9cc4d6;width:100%;margin:0}
+[hidden]{display:none!important}
+/* plan view */
+.app{display:grid}
+.pic{background:var(--fj);color:#fff;padding:8px max(5vw,16px) 18px}
+.scene{height:200px;border-radius:14px;overflow:hidden;background:#9fd0e6;position:relative}
+.scene svg{display:block;width:100%;height:100%;animation:fade .5s ease}
+.scene .cap{position:absolute;left:12px;bottom:10px;background:rgba(4,18,31,.72);color:#fff;border-radius:8px;padding:4px 10px;font-size:14px;font-weight:600}
+@keyframes fade{from{opacity:.25}to{opacity:1}}
+.route{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));position:relative}
+.route::before{content:"";position:absolute;left:5.5%;right:5.5%;top:11px;height:3px;background:#5f93ab;border-radius:2px}
+.route li{position:relative;text-align:center}
+.route button{background:none;border:0;padding:0;width:100%;min-height:44px;color:#cfe6ef;font-size:13px;line-height:1.2;border-radius:8px}
+.route i{display:block;width:22px;height:22px;margin:0 auto 5px;border-radius:50%;background:var(--fj);border:3px solid #9cc4d6}
+.route small{display:block;font-size:12px;opacity:.8;white-space:nowrap}
+.route .on button{color:#fff;font-weight:700}
+.route .on i{background:var(--red);border-color:#fff}
+.route .past i{background:#9cc4d6}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.tally div{background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px;font-size:13px;color:#cfe6ef}
+.tally b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:24px;color:#fff;line-height:1.1}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.pic{padding:8px 32px 32px max(5vw,16px)}.stick{position:sticky;top:16px}.scene{height:min(48vh,420px)}}
+.plan{padding:18px max(5vw,16px) 40px;max-width:780px}
+.tabs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:thin}
+.tab{flex:none;scroll-snap-align:start;min-height:56px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);text-align:left;line-height:1.2}
+.tab b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:19px}
+.tab small{font-size:13px;color:var(--mut);white-space:nowrap}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab[aria-selected=true] small{color:inherit;opacity:.8}
+.tab.done b::after{content:" ✓";color:var(--red)}
+.card{border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-top:6px}
+.card.today{border-color:var(--red)}
+.dhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+.date{text-align:center;font-size:12px;font-weight:600;color:var(--mut);line-height:1.15;min-width:3.4em;text-transform:uppercase}
+.date b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:38px;color:var(--ink);line-height:1}
+.dhead h2{font-size:clamp(28px,5vw,36px)}
+.place{font-size:16px;font-weight:600;margin:2px 0 0;color:var(--sea)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--ice);white-space:nowrap}
+.chip.hoy{background:var(--red);color:#fff}
+.chip.pend{background:none;border:1px solid var(--amb);color:var(--amb)}
+.wx{background:var(--ice);border-radius:10px;padding:10px 12px;font-size:14px;margin:14px 0 0}
+.wx b{font-weight:600}
+.op{background:var(--ice);border-radius:10px;padding:10px 12px;font-size:15px;margin-top:10px}
+.op.w{background:var(--warnbg)}
+.op b{font-weight:600}.op.w b{color:var(--red)}
+.prog{display:flex;align-items:center;gap:12px;margin:14px 0 2px}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--ice);overflow:hidden}
+.bar span{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+.count{font-size:14px;color:var(--mut);white-space:nowrap}
+.slot{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.slot:first-of-type{border-top:0}
+.sh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.02em}
+.sh svg{width:18px;height:18px}
+.sh em{font-style:normal;font-size:12px;background:var(--ice);border-radius:99px;padding:0 7px;color:var(--mut)}
+.s-m .sh{color:var(--m)}.s-a .sh{color:var(--a)}.s-n .sh{color:var(--n)}
+.list{list-style:none;margin:4px 0 0;padding:0}
+.item label{position:relative;display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 0;cursor:pointer}
+.item input{position:absolute;opacity:0;width:1px;height:1px}
+.hr{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;color:var(--mut);padding-top:2px;white-space:nowrap}
+.what{font-size:16px;line-height:1.35}
+.tg{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:0 8px;margin-left:6px;border:1px solid currentColor;white-space:nowrap;vertical-align:1px;background:none}
+.tg.r{color:var(--ok)}.tg.a{color:var(--red)}.tg.o{color:var(--mut)}.tg.p{color:var(--amb)}
+button.tg{cursor:pointer;min-height:24px}
+.what a,.mini{font-size:13px;color:var(--sea);margin-left:6px;white-space:nowrap}
+.mini{background:none;border:0;padding:2px 4px;text-decoration:underline;min-height:28px}
+.what small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.box{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center}
+.box::after{content:"";width:7px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg);opacity:0}
+input:checked~.box{background:var(--red);border-color:var(--red)}
+input:checked~.box::after{opacity:1}
+input:checked~.what>span:first-child{text-decoration:line-through;color:var(--mut)}
+input:focus-visible~.box{outline:3px solid var(--red);outline-offset:2px}
+.gap{border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.gap p{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sug{display:flex;flex-wrap:wrap;gap:6px}
+.sug button{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:14px;min-height:36px;text-align:left}
+.sug button:hover{border-color:var(--ink)}
+.sug button b{color:var(--red);font-weight:700;margin-right:4px}
+.extra{margin-top:14px;display:grid;gap:6px;font-size:14px;color:var(--mut)}
+.extra div{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px}
+.extra svg{width:18px;height:18px;margin-top:2px}
+.extra b{color:var(--ink);font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.links a,.links button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-size:14px;font-weight:600;text-decoration:none}
+.links svg{width:16px;height:16px}
+.pn{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.pn button{flex:1 1 140px;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--ice);font-weight:600}
+.pn .next{background:var(--fj);color:#fff;border-color:var(--fj)}
+.pn button:disabled{opacity:.4;cursor:default}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.reset{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:14px;min-height:44px;padding:0}
+.hint{font-size:13px;color:var(--mut);margin:0}
+@media(min-width:900px){.plan{padding-top:24px;padding-left:40px}}
+/* shared bands */
+.band{padding:22px max(5vw,16px) 40px;max-width:1240px;margin:0 auto}
+.band h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.lead{color:var(--mut);margin:0 0 16px;max-width:70ch}
+/* ideas */
+.filters{display:grid;gap:8px;margin-bottom:16px}
+.fr{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.fr button{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;min-height:38px;white-space:nowrap}
+.fr button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.ic{border:1.5px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.ic.wish{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.ic h3{font-size:20px}
+.ic .city{font-size:13px;font-weight:600;color:var(--sea)}
+.ic p{margin:0;font-size:14px;color:var(--mut)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.meta span{white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;padding-top:6px}
+.row select{font-size:16px;min-height:40px;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+.btn{min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--fj);color:#fff;font-weight:600}
+.inplan{font-size:13px;color:var(--ok);font-weight:600}
+.wt{font-size:12px;font-weight:700;color:var(--red);margin-left:6px;white-space:nowrap}
+.empty{color:var(--mut);padding:20px 0}
+/* map */
+.mapg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.fig{position:relative;min-height:600px;border-radius:14px;overflow:hidden;background:#0e2232}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .load{position:absolute;inset:0;display:grid;place-items:center;color:#9fb0bc;font-size:14px}
+.mkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:10px}
+.mkey span{display:inline-flex;align-items:center;gap:6px}
+.legs{list-style:none;margin:0;padding:0;font-size:14px}
+.legs li{display:grid;grid-template-columns:3.8em minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.legs .dt{color:var(--mut);white-space:nowrap}
+.legs small{display:block;color:var(--mut);font-size:13px}
+.legs .md{font-size:12px;padding:1px 8px;border-radius:99px;white-space:nowrap;font-weight:600;border:1px solid currentColor}
+.legs a{color:var(--sea);font-size:13px}
+/* pendientes */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.panel{border:1.5px solid var(--line);border-radius:14px;padding:16px}
+.panel h3{font-size:22px;margin-bottom:8px}
+.chk{list-style:none;padding:0;margin:0}
+.chk label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:6px 0}
+.chk input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--red)}
+.chk input:checked+span{text-decoration:line-through;opacity:.6}
+.rl{list-style:none;padding:0;margin:0}
+.rl li{display:grid;grid-template-columns:5em minmax(0,1fr) auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px;align-items:baseline}
+.rl .dt{color:var(--mut);font-size:14px;white-space:nowrap}
+.rsv li{grid-template-columns:6.5em minmax(0,1fr) auto}.rsv small{display:block;color:var(--mut);font-size:13.5px}.rsv code{display:inline-block;margin-top:3px;font:600 13.5px ui-monospace,Menlo,monospace;letter-spacing:.04em;background:var(--line);padding:1px 6px;border-radius:5px;word-break:break-all}.rsv .miss{display:block;font-style:normal;font-size:13px;color:#c2410c;margin-top:2px}.rsv .dt{white-space:normal}
+.total{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:clamp(36px,5vw,48px);line-height:1}
+.bars div{display:grid;grid-template-columns:9em minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bars i{display:block;height:12px;border-radius:3px;background:var(--s)}
+.bars .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:13px;color:var(--mut)}
+@media(max-width:899px){.mapg,.two{grid-template-columns:minmax(0,1fr)}.fig{min-height:520px}}
+@media(max-width:700px){
+body{padding-bottom:72px}
+.top .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));gap:0}
+.top .nav a{flex-direction:column;gap:2px;font-size:12px;color:var(--mut);padding:6px 4px;border-radius:10px;flex:1;min-height:52px;justify-content:center}
+.top .nav a[aria-current=page]{background:none;color:var(--red)}
+.top .nav svg{width:22px;height:22px}
+}
+@media(max-width:520px){.route button{font-size:11px}.route small{display:none}.route i{width:18px;height:18px}.route::before{top:9px}.card{padding:14px 12px}.item label{grid-template-columns:3.2em minmax(0,1fr) auto}.fig{min-height:460px}.bars div{grid-template-columns:7em minmax(0,1fr) 6em}.rl li{grid-template-columns:4.2em minmax(0,1fr)}.rl li>:last-child{grid-column:2}}
+.fl{stroke-dasharray:6 7}
+@media(prefers-reduced-motion:no-preference){.fl{animation:fly 1.6s linear infinite}@keyframes fly{to{stroke-dashoffset:-13}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Viaje nórdico</h1>
+    <p>25 dic 2026 – 19 ene 2027 · 8 ciudades</p>
+  </div>
+  <nav class="nav" aria-label="Secciones">
+    <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M7 17h7"/></svg>Plan</a>
+    <a href="#ideas" data-v="ideas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Ideas</a>
+    <a href="#mapa" data-v="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Mapa</a>
+    <a href="#pendientes" data-v="pendientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Pendientes</a>
+  </nav>
+  <p class="status" id="status">Funciona sin conexión · tu avance se guarda en este teléfono</p>
+</header>
+
+<main id="v-plan" class="app">
+  <section class="pic">
+    <div class="stick">
+      <div class="scene" id="scene" role="img" aria-label="Dibujo de la ciudad del día"></div>
+      <ol class="route" id="route"></ol>
+      <div class="tally" id="tally"></div>
+    </div>
+  </section>
+  <section class="plan">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Días del viaje"></div>
+    <div id="panel">
+      <article class="card" id="card"></article>
+      <div class="pn"><button id="prev">← Día anterior</button><button id="next" class="next">Día siguiente →</button></div>
+      <div class="foot"><p class="hint">Desliza a los lados o usa las flechas para cambiar de día.</p><button class="reset" id="reset">Desmarcar este día</button></div>
+    </div>
+  </section>
+</main>
+
+<section id="v-ideas" class="band" hidden>
+  <h2>Ideas para el viaje</h2>
+  <p class="lead">Todas las propuestas por ciudad. Las marcadas «en tu lista» son las que pediste. Precios por persona. Añádelas al día que quieras y aparecen en el Plan.</p>
+  <div class="filters"><div class="fr" id="fCity"></div><div class="fr" id="fCat"></div></div>
+  <div class="grid" id="ideas"></div>
+</section>
+
+<section id="v-mapa" class="band" hidden>
+  <h2>Ruta en el mapa</h2>
+  <p class="lead">Cada tramo con su horario. Los botones abren la ruta en Google Maps.</p>
+  <div class="mapg">
+    <div>
+      <div class="fig" id="map" role="img" aria-label="Mapa del recorrido por los países nórdicos"><div class="load">Cargando mapa…</div></div>
+      <div class="mkey">
+        <span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5"/></svg>Avión</span>
+        <span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="#1fb98a" stroke-width="3"/></svg>Tren</span>
+        <span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="#3a9fd0" stroke-width="3" stroke-dasharray="1 5" stroke-linecap="round"/></svg>Ferry</span>
+        <span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="#e0a030" stroke-width="3" stroke-dasharray="5 4"/></svg>Por definir</span>
+      </div>
+    </div>
+    <ul class="legs" id="legs"></ul>
+  </div>
+</section>
+
+<section id="v-pendientes" class="band" hidden>
+  <h2>Pendientes</h2>
+  <p class="lead">Lo que falta reservar sale solo del plan: si añades una actividad que se reserva, aparece aquí.</p>
+  <div class="two">
+    <div style="display:grid;gap:16px">
+      <div class="panel"><h3>Por reservar</h3><ul class="rl" id="toBook"></ul></div>
+      <div class="panel"><h3>Antes de salir</h3><ul class="chk" id="todo"></ul><p class="small" id="ready" style="margin:10px 0 0"></p></div>
+    </div>
+</div>
+  </div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const WD=['dom','lun','mar','mié','jue','vie','sáb'];
+const gq=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const gd=(s,m)=>'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(s[0])+'&destination='+encodeURIComponent(s[s.length-1])+(s.length>2?'&waypoints='+encodeURIComponent(s.slice(1,-1).join('|')):'')+'&travelmode='+(m||'walking');
+const money=n=>'$'+Math.round(n).toLocaleString('es-MX');
+const $=id=>document.getElementById(id);
+
+/* cities: name, maps name, temp, light, what to wear, lat, lon, label dx, dy, anchor */
+const C={
+MEX:['Ciudad de México','Mexico City','','','Lleva a mano chamarra, gorro y guantes: aterrizas en pleno invierno europeo.'],
+AMS:['Ámsterdam','Amsterdam','6° / 1°','≈ 8 h','Impermeable y bufanda: suele haber viento y llovizna.',52.37,4.90,10,5,'start'],
+COP:['Copenhague','Copenhagen','3° / −1°','≈ 7 h','Abrigo, gorro y guantes; calzado cómodo para caminar.',55.68,12.57,10,5,'start'],
+OSL:['Oslo','Oslo','0° / −5°','≈ 6 h','Calzado con buen agarre: las calles se congelan.',59.91,10.75,-10,5,'end'],
+TRO:['Tromsø','Tromsø','−2° / −6°','noche polar, ≈ 4 h de crepúsculo','Capas térmicas, botas impermeables y crampones; los tours suelen prestar traje.',69.65,18.96,-10,5,'end'],
+ROV:['Rovaniemi','Rovaniemi','−9° / −17°','≈ 3 h','Ropa térmica de pies a cabeza; cubre la cara con bufanda o buff.',66.50,25.73,10,5,'start'],
+HEL:['Helsinki','Helsinki','−2° / −7°','≈ 6 h','Abrigo largo y gorro: el viento del mar se siente.',60.17,24.94,10,14,'start'],
+TKU:['Turku','Turku','','','',60.45,22.27,0,20,'middle'],
+ALA:['Åland','Mariehamn','0° / −4°','≈ 6,5 h','Capa impermeable para el ferry y el paseo por el puerto.',60.10,19.94,0,-14,'middle'],
+EST:['Estocolmo','Stockholm','1° / −3°','≈ 6,5 h','Abrigo y calzado con agarre para los adoquines de Gamla Stan.',59.33,18.07,-10,5,'end']};
+const CC={AMS:'#e46a0c',COP:'#d62f3a',OSL:'#2453c8',TRO:'#0f9a7b',ROV:'#9a6a3a',HEL:'#2a8fd0',ALA:'#7a4fc7',EST:'#c99a00'};
+
+/* base day plan (logistics, bookings, free walks). Item: [time, text, tag, maps query]
+   tags: r reservado · p por reservar · o opcional */
+const D=[
+['1225','MEX','Salida a Europa',"Viajas con pase sujeto a espacio: revisa la carga del vuelo y llega temprano. Si no subes, lo intentas el 26.",1,[],[],[['18:30','Llegar a la Terminal 1 del AICM'],['21:35','Vuelo Aeroméxico a Ámsterdam','r']],'Taxi o Uber al AICM','Si no subes el 25, plan B en los días 26 y 27'],
+['1226','AMS','Llegada y canales',"Día corto: anochece hacia las 16:30. El 26 es feriado en Países Bajos (segundo día de Navidad): Uniqlo abre, pero con horario reducido; revísalo en Maps. Si no alcanzas, vas el 18.",0,[],[['15:15','Llegada a Schiphol','r'],['16:15','Tren a Centraal y dejar maletas'],['16:45','Uniqlo: ropa térmica extra','','Uniqlo Amsterdam']],[['18:00','Paseo por el Jordaan y los canales','','Jordaan, Amsterdam'],['','Hotel en Ámsterdam','p']],'Tren Schiphol → Centraal, unos 15 min','Plan B: si llegas el 27, vuela directo a Copenhague esa tarde',['Amsterdam Centraal','Uniqlo Amsterdam','Dam Square, Amsterdam','Westerkerk, Amsterdam','Jordaan, Amsterdam']],
+['1227','COP','Rumbo a Copenhague',"Es domingo: el Museo Nacional abre hoy y cierra el lunes 28, igual que Rosenborg y Christiansborg por dentro. Si el vuelo llega temprano, aprovecha. El free tour pasa por Strøget y Christiansborg, y Tivoli está junto al hotel.",1,[['','Vuelo Ámsterdam → Copenhague (de mañana)','p'],['11:00','Dejar maletas en el hotel','r']],[['14:30','Free tour Copenhague · Rådhuspladsen. Ves: Strøget, Magstræde, Christiansborg por fuera, Kongens Nytorv, Nyhavn y Amalienborg (termina ahí)','r','Rådhuspladsen, Copenhagen']],[],'Metro del aeropuerto al centro, unos 15 min','Si llegaste tarde a Europa, el free tour pasa al 28',['National Museum of Denmark','Rådhuspladsen, Copenhagen','Strøget, Copenhagen','Tivoli Gardens']],
+['1228','COP','Copenhague a pie, de norte a sur',"Es lunes: Rosenborg, Christiansborg y el Museo Nacional cierran por dentro, así que hoy toca recorrido por fuera, de Rosenborg a Christiania. Nyhavn y Amalienborg ya los viste en el free tour. Oscurece hacia las 15:45: deja la Biblioteca y el Centro de Arquitectura para la tarde.",0,[],[],[],'Todo a pie; puente Inderhavnsbroen a Christianshavn','',['Rosenborg Castle','Torvehallerne','Frederik\'s Church, Copenhagen','Amalienborg, Copenhagen','Kastellet, Copenhagen','The Little Mermaid, Copenhagen','Nyhavn, Copenhagen','Royal Danish Library','Danish Architecture Center','Church of Our Saviour, Copenhagen','Freetown Christiania']],
+['1229','OSL','Vuelo a Oslo',"Este vuelo ya está pagado: si llegaste tarde, solo se acorta Copenhague. Sal del hotel a las 9:45.",0,[['9:45','Metro al aeropuerto'],['12:00','Vuelo SAS a Oslo','r']],[['14:30','Flytoget a Oslo S'],['15:30','Check-in hotel','r']],[['16:30','Karl Johans gate y Palacio Real','','Royal Palace, Oslo']],'Flytoget del aeropuerto al centro, unos 20 min','',['Oslo Central Station','Karl Johans gate, Oslo','Royal Palace, Oslo']],
+['1230','OSL','Calles antiguas, Ópera y Munch',"Temprano las casitas de madera de Damstredet, luego el free tour. Por la tarde todo está junto en Bjørvika: Barcode, el techo de la Ópera al atardecer (≈ 15:15) y el Munch, que abre hasta tarde.",0,[['11:00','Free tour Oslo · Teatro Nacional. Ves: Ayuntamiento, Aker Brygge, Fortaleza de Akershus, Christiania Torv, Karl Johan y el Parlamento; termina en la Ópera','r','Nationaltheatret, Oslo']],[],[],'Todo a pie por el puerto','',['Damstredet, Oslo','Nationaltheatret, Oslo','Barcode Street Food, Oslo','Oslo Opera House','MUNCH, Oslo']],
+['1231','OSL','Bygdøy y Nochevieja',"Mañana de museos en Bygdøy (bus 30 todo el año) y Astrup Fearnley a la vuelta; el muelle y Akershus ya los viste en el free tour. Tarde libre para descansar antes de la noche. Muchos lugares cierran temprano el 31: revisa horarios. Reserva la cena con tiempo.",0,[],[],[['20:00','Cena de Nochevieja','p']],'Bus 30 a Bygdøy desde el centro y Solli plass','',['National Library of Norway','Norsk Folkemuseum','Kon-Tiki Museum','Aker Brygge','Astrup Fearnley Museet','Oslo City Hall','Akershus Fortress']],
+['0101','TRO','Al Ártico',"El 1 de enero casi todo está cerrado en Oslo, pero el Parque Vigeland está abierto siempre: buen paseo antes del aeropuerto. Deja las maletas en el hotel.",0,[['10:00','Parque Vigeland: abierto siempre, ideal el 1 de enero','','Vigeland Park, Oslo']],[['12:45','Flytoget al aeropuerto'],['15:25','Vuelo Norwegian a Tromsø','r']],[['17:15','Check-in alojamiento (desde 15:00)','r']],'Flybuss del aeropuerto al centro, unos 15 min',''],
+['0102','TRO','Ciudad y auroras',"Mañana libre con el crepúsculo azul, walking tour a las 14:00 y auroras de noche. Para el tour de auroras llega a Kaigata 4 a las 17:15.",0,[],[['14:00','Free walking tour · Catedral de Tromsø, Kirkegata 7','r','Tromsø Cathedral'],['16:00','Descanso y cenar algo antes de las auroras']],[['17:15','Llegar a Kaigata 4 (el tour sale 17:30)','','Kaigata 4, Tromsø'],['17:30','Tour de auroras','r']],'Bus 20 o caminata por el puente a la Catedral','',['Tromsø city centre','Arctic Cathedral, Tromsø']],
+['0103','TRO','Sommarøy',"Elegiste el tour de fiordos con comida: islas, playas blancas y fiordos durante el crepúsculo. Las orcas quedan como alternativa.",0,[],[['15:00','Regreso a Tromsø']],[],'El tour incluye el traslado','Orcas desde Skjervøy, en las mismas horas'],
+['0104','TRO','Magic Ice y teleférico',"Día tranquilo: los huskies van el 7 en Rovaniemi. Sube en teleférico a Fjellheisen para el crepúsculo y, si está despejado, quédate a buscar auroras.",0,[],[['15:00','Descanso']],[],'Bus local o taxi a Fjellheisen (cruza el puente)','',['Magic Ice Tromsø','Fjellheisen']],
+['0105','TRO','Tromsø a tu ritmo',"Último día en Tromsø y sin tours: los renos van el 7 en Rovaniemi. Polaria, un café en el centro y, si está despejado, otra noche buscando auroras.",0,[],[],[],'Todo a pie por el centro','Avistamiento de orcas desde Skjervøy, si quieren algo especial'],
+['0106','ROV','Vuelo a Laponia',"Finlandia va una hora por delante de Noruega. Santa Claus Village está a 2 km del aeropuerto: ve directo con las maletas (pregunta por consigna o casilleros) y haz el check-in después. Oscurece hacia las 14:30, y las luces de la villa se ven mejor así.",0,[['8:30','Al aeropuerto de Tromsø'],['10:35','Vuelo Finnair a Rovaniemi','r']],[['17:00','Check-in alojamiento (desde 15:00)','r']],[],'Taxi o bus 8 entre el aeropuerto, Santa Claus Village y el centro','',['Santa Claus Village','Santa Claus Main Post Office','Jätkänkynttilä bridge']],
+['0107','ROV','Renos, huskies y moto de nieve',"El gran día de Laponia: renos, trineo de huskies y moto de nieve en una sola salida. Lleva tu licencia de conducir y ropa térmica; suelen prestar el traje y las botas. Regresas a las 15:00: la noche queda libre para cenar o buscar auroras.",0,[['9:45','Llegar al punto de recogida · Koskikatu 8','','Koskikatu 8, Rovaniemi'],['10:00','Tour de renos, huskies y moto de nieve','r']],[['15:00','Regreso a Rovaniemi y descanso']],[],'Del Airbnb a Koskikatu 8: a pie o taxi corto','',['Koskikatu 8, Rovaniemi']],
+['0108','ROV','Clase de esquí',"Clase para principiantes en Ounasvaara por la mañana. Por la tarde, arquitectura de Alvar Aalto y el centro; de noche, sube a Ounasvaara a buscar auroras si está despejado.",0,[],[['13:30','Comida']],[],'Ounasvaara está a 10 min del centro','',['Rovaniemi City Library','Lordi Square, Rovaniemi','Rovaniemi city centre']],
+['0109','ROV','Karting y tren nocturno',"El Airbnb te deja salir a las 12:00. Pregunta si puedes dejar las maletas ahí o en la estación hasta el tren de las 21:00.",0,[],[['12:00','Check-out del Airbnb y dejar maletas']],[['20:30','En la estación de Rovaniemi'],['21:00','Tren nocturno VR a Helsinki','r','Rovaniemi railway station']],'Estación de Rovaniemi, a 15 min a pie del centro','',['Arktikum, Rovaniemi','Pilke Science Centre','Rovaniemi city centre','Rovaniemi railway station']],
+['0110','HEL','Helsinki a pie',"Es domingo: el Mercado Antiguo y la Biblioteca Nacional cierran. El free tour termina en Oodi: entra ahí mismo y luego Fazer, Aleksanterinkatu y la Capilla del Silencio.",0,[['9:15','Llegada a Helsinki central','r'],['9:40','Dejar maletas en el hotel','r'],['10:30','Free tour Helsinki · estatua de Alejandro II. Ves: Plaza del Senado, Banco de Finlandia, Catedral Uspenski, Plaza del Mercado y Esplanadi; termina en Oodi','r','Senate Square, Helsinki']],[],[],'Todo a pie desde la estación central','',['Senate Square, Helsinki','Uspenski Cathedral','Fazer Café Kluuvikatu','Aleksanterinkatu, Helsinki','Oodi, Helsinki','Kamppi Chapel']],
+['0111','HEL','Sibelius, Suomenlinna y sauna',"Es lunes: casi todos los museos cierran, así que el día es de exteriores. Seurasaari y Sibelius con la poca luz de la mañana, Suomenlinna por la tarde y Löyly para cerrar con el chapuzón en el Báltico.",0,[],[],[],'Tranvía o bus 24 a Sibelius y Seurasaari; ferry público a Suomenlinna desde la plaza del mercado','',['National Library of Finland','Temppeliaukio Church','Sibelius Monument','Seurasaari','Café Regatta','Old Market Hall, Helsinki','Suomenlinna']],
+['0112','ALA','Tren, ferry y Mariehamn',"Sal del hotel a las 4:50. El tren llega a Kupittaa, no al puerto, que está a ≈ 4 km. Toma un taxi (10–15 min) y llega al ferry con tiempo.",1,[['5:26','Tren VR a Turku Kupittaa','r','Helsinki Central Station'],['7:30','Taxi de Kupittaa al puerto de Turku','','Viking Line terminal Turku'],['8:45','Ferry Viking Line a Mariehamn','r']],[['14:30','Check-in hotel','r']],[],'Kupittaa → puerto de Turku: taxi (10–15 min) o bus; desayuna en el ferry','',['Kupittaa railway station, Turku','Viking Line terminal Turku']],
+['0113','EST','Ferry a Estocolmo',"Llegas a la terminal de Stadsgården, en Södermalm. De ahí al hotel en Gamla Stan son ≈ 2 km: 25 min a pie o taxi corto.",0,[],[['14:25','Ferry Viking Line a Estocolmo','r'],['18:55','Llegada a la terminal de Stadsgården','','Viking Line terminal Stadsgården, Stockholm']],[['19:30','Check-in hotel en Gamla Stan','r']],'Terminal Stadsgården → hotel en Gamla Stan: a pie o taxi','',['Viking Line terminal Stadsgården, Stockholm','Gamla Stan, Stockholm']],
+['0114','EST','Gamla Stan y Södermalm',"El free tour cubre Gamla Stan, Stortorget y Mårten Trotzigs gränd. Después: arenque frito de puesto callejero, el Palacio por dentro, el Museo Nobel y, de noche, Fotografiska y albóndigas en Södermalm.",0,[['10:00','Free tour Estocolmo · Plaza Gustavo Adolfo. Ves: Gamla Stan, Mårten Trotzigs gränd, Stortorget, la Catedral (Storkyrkan) y el Palacio Real por fuera','r','Gustav Adolfs torg, Stockholm']],[],[],'A pie; Fotografiska y Kvarnen están en Södermalm, a 15 min','',['Gustav Adolfs torg, Stockholm','Nystekt Strömming Kornhamnstorg','Royal Palace, Stockholm','Nobel Prize Museum','Fotografiska, Stockholm','Kvarnen Stockholm']],
+['0115','EST','Djurgården: vikingos, Vasa y ABBA',"Día de museos en la isla de Djurgården, todos a pocos pasos. Cena vikinga en Aifur, que abre viernes y sábado.",0,[],[],[],'Tranvía 7 a Djurgården','',['Vikingaliv','Vasa Museum','Skansen','ABBA The Museum','Aifur Krog & Bar']],
+['0116','EST','Metro, Ayuntamiento y miradores',"Estaciones de metro pintadas, el Ayuntamiento del Nobel, mercado gourmet y fika. Al atardecer (≈ 15:15), los dos miradores de Södermalm. Y si te animas, el picnic de surströmming.",0,[],[],[],'Pase de SL de 24 h para el metro','',['T-Centralen, Stockholm','Rådhuset metro station','Stockholm City Hall','Östermalms Saluhall','Vete-Katten Stockholm','Skinnarviksberget','Monteliusvägen']],
+['0117','AMS','Vuelta a Ámsterdam',"Aterrizas a las 17:45 y Ana Frank es a las 19:00: vas justo. No dejan entrar con maletas grandes, así que ve directo del aeropuerto al hotel (o a los lockers de Centraal) y de ahí a la casa. Cena después, antes del barco de las 21:35. Reserva el hotel con cancelación gratis y la opción de quedarte una noche más.",0,[],[['13:00','Arlanda Express al aeropuerto'],['15:35','Vuelo Norwegian a Ámsterdam','r']],[['18:30','Dejar maletas en el hotel de Ámsterdam','p'],['19:00','Casa de Ana Frank','r','Anne Frank House'],['21:20','Llegar al barco · Oosterdokskade 8','','Oosterdokskade 8, Amsterdam'],['21:35','Amsterdam Light Festival en barco','r','Oosterdokskade 8, Amsterdam']],'Arlanda Express desde la estación central, unos 20 min',''],
+['0118','AMS','Último día',"Free tour temprano, barco al mediodía y Rijksmuseum por la tarde. Deja las maletas en el hotel. El regreso es con pase: revisa la carga del vuelo.",1,[['9:30','Free tour Ámsterdam · Stationsplein 10. Ves: Plaza Dam, Palacio Real, Nieuwe Kerk, Casa de Rembrandt y Waterlooplein','r','Stationsplein 10, Amsterdam']],[],[['19:00','Tren a Schiphol'],['22:00','Vuelo Aeroméxico a México','r']],'Tren de Centraal a Schiphol, unos 15 min','Si no subes: otra noche en Ámsterdam y lo intentas el 19',['Stationsplein 10, Amsterdam','Rijksmuseum','Amsterdam Centraal']],
+['0119','MEX','Llegada a casa',"Aterrizas a las 3:20 si subiste el 18: deja organizado el traslado.",0,[['3:20','Llegada a Ciudad de México','r']],[],[],'','']];
+const DI={};D.forEach((d,i)=>DI[d[0]]=i);
+
+/* ideas: id, city, name, description, duration, price text, maps query, suggested day, wish, [from, currency], time, category, needs booking */
+const A=[
+['a-bruin','AMS','Café marrón y stroopwafel','Un «bruin café» de toda la vida en el Jordaan para entrar en calor.','1 h','≈ €8','Café Papeneiland Amsterdam','1226',0,[8,'EUR'],'18:30','com',0],
+['a-rijks','AMS','Rijksmuseum','Rembrandt y Vermeer. Reserva hora.','3 h','≈ €25','Rijksmuseum','0118',0,[25,'EUR'],'13:30','cul',1],
+['a-canal','AMS','Barco por los canales','Paseo clásico de una hora.','1 h','≈ €20','Amsterdam canal cruise','0118',0,[20,'EUR'],'12:00','exp',0],
+['a-ajax','AMS','Jersey del Ajax','Tienda oficial del Ajax en Kalverstraat 124, en pleno centro (también hay otra en el estadio). El 26 es feriado: si está cerrada, ve el 18.','30 min','≈ €95–110','Ajax Fan Store Kalverstraat 124','1226',1,null,'17:15','pas',0],
+['c-barco','COP','Barco por los canales','Desde Nyhavn; pasa por la Sirenita y la Ópera.','1 h','≈ DKK 130','Nyhavn canal tour','1228',0,[130,'DKK'],'14:30','exp',0],
+['c-natmus','COP','Museo Nacional de Dinamarca','Vikingos, historia danesa y la casa de 1890. A 10 min a pie del hotel. Cierra los lunes en invierno: ve el domingo 27.','2 h','revisa precio','National Museum of Denmark','1227',1,null,'11:30','cul',0],
+['c-polse','COP','Hot dog danés (pølse)','Comida rápida típica: salchicha roja con pepinillo, cebolla frita y remoulade. DØP, junto a la Torre Redonda, es orgánico.','20 min','≈ DKK 50','DØP hot dog Copenhagen','1227',1,[50,'DKK'],'13:45','com',0],
+['c-stroget','COP','Calle Strøget','La calle peatonal más larga de Europa. La recorres en el free tour del 27.','45 min','gratis','Strøget, Copenhagen','1227',1,[0,'DKK'],'17:15','pas',0],
+['c-tivoli','COP','Tivoli de noche','Luces navideñas hasta el 31 de diciembre. Prueba ahí lo típico de Navidad: æbleskiver (buñuelos con mermelada), gløgg (vino caliente) y sándwich de flæskesteg (cerdo asado con chicharrón).','3 h','entrada ≈ DKK 150–200; juegos aparte','Tivoli Gardens','1227',1,null,'18:00','noc',1],
+['c-ros','COP','Rosenborg y el Jardín del Rey','El castillo cierra los lunes en invierno: el 28 lo ves por fuera y paseas por Kongens Have. Las joyas de la corona solo se ven si entras el domingo.','45 min','gratis por fuera','Rosenborg Castle','1228',1,[0,'DKK'],'9:30','pas',0],
+['c-torv','COP','Torvehallerne: café y kanelsnegl','Mercado gastronómico junto a Rosenborg. Pide un kanelsnegl (rollo de canela) o un smørrebrød para el camino.','45 min','≈ DKK 80','Torvehallerne','1228',1,[80,'DKK'],'10:15','com',0],
+['c-marmol','COP','Iglesia de Mármol','Cúpula verde enorme; entrar es gratis.','30 min','gratis','Frederik\'s Church, Copenhagen','1228',1,[0,'DKK'],'11:00','cul',0],
+['c-sire','COP','Kastellet, Churchillparken y la Sirenita','Fortaleza en forma de estrella, el parque de al lado y la Sirenita en la orilla. Todo seguido y a pie.','1 h','gratis','Kastellet, Copenhagen','1228',1,[0,'DKK'],'12:20','pas',0],
+['c-smor','COP','Smørrebrød en Told & Snaps','Lo más típico: pan de centeno con arenque, frikadeller o roast beef, con un snaps. Clásico de toda la vida a dos calles de Nyhavn; solo mediodía, reserva.','1 h','≈ DKK 150–250','Told & Snaps Copenhagen','1228',1,[150,'DKK'],'13:30','com',1],
+['c-biblio','COP','Biblioteca Real (Diamante Negro)','Edificio de granito negro sobre el agua; el vestíbulo y la vista al puerto son gratis.','40 min','gratis','Royal Danish Library','1228',1,[0,'DKK'],'15:00','cul',0],
+['c-dac','COP','Centro Danés de Arquitectura (BLOX)','Exposiciones de arquitectura y diseño danés, al lado de la Biblioteca.','1 h','≈ DKK 130','Danish Architecture Center','1228',1,[130,'DKK'],'15:45','cul',0],
+['c-salv','COP','Iglesia de San Salvador','La torre con escalera exterior en espiral. En invierno o con hielo la torre suele cerrar: revisa; si no, la ves por fuera.','30 min','torre ≈ DKK 70','Church of Our Saviour, Copenhagen','1228',1,[0,'DKK'],'16:45','cul',0],
+['c-chr','COP','Christiania','Barrio alternativo y autogestionado. En Pusher Street no se toman fotos.','1 h','gratis','Freetown Christiania','1228',1,[0,'DKK'],'17:15','pas',0],
+['c-norr','COP','Cena en Norrlyst','Bistró danés en un sótano, Bib Gourmand de Michelin, con producto local y orgánico. Kompagnistræde 8, junto a Strøget. Reserva.','2 h','≈ DKK 400–600','Norrlyst Kompagnistræde 8 Copenhagen','1228',1,[400,'DKK'],'19:00','com',1],
+['c-banch','COP','La Banchina','Lugar pequeño junto al agua en Refshaleøen, con sauna y cocina sencilla. Queda lejos del centro y en invierno abre menos: revisa y reserva.','1,5 h','≈ DKK 200–350','La Banchina Copenhagen','1228',1,[200,'DKK'],'13:00','com',1],
+['c-torre','COP','Torre Redonda','Rampa en espiral del siglo XVII con vista de los tejados.','45 min','≈ DKK 40','Rundetaarn','1227',0,[40,'DKK'],'16:45','cul',0],
+['c-juno','COP','Juno the Bakery','Para muchos, el mejor kanelsnegl de la ciudad; en Østerbro, a 20 min a pie de Kastellet. Hay fila.','30 min','≈ DKK 40','Juno the bakery Copenhagen','1228',0,[40,'DKK'],'9:00','com',0],
+['c-fck','COP','Jersey del FC København','Hay una tienda del FCK dentro de Unisport, en Strøget (centro). La tienda oficial está en el estadio Parken, Øster Allé 56 (lun–vie 10–18, sáb 10–16, dom 11–16).','30 min','≈ DKK 700–800','Unisport Strøget Copenhagen','1227',1,null,'17:30','pas',0],
+['o-ocha','OSL','Ochaya: matcha japonés','Barra de matcha de Uji (Kioto) y hojicha en el centro.','30 min','≈ NOK 70–90','Ochaya Oslo','1229',1,[80,'NOK'],'16:00','com',0],
+['o-julv','OSL','Jul i Vinterland','Mercado navideño en Spikersuppa, sobre Karl Johan, con pista de hielo y noria; abre hasta el 3 de enero. Prueba gløgg (vino caliente) y smultringer (donas de cardamomo).','1 h','gratis entrar','Spikersuppa, Oslo','1229',1,[0,'NOK'],'17:15','noc',0],
+['o-tull','OSL','Luces de Tullinløkka','Plaza iluminada en invierno, junto a la Galería Nacional, a 5 min de Karl Johan.','30 min','gratis','Tullinløkka, Oslo','1229',1,[0,'NOK'],'18:15','noc',0],
+['o-kaff','OSL','Cena típica en Kaffistova','Comida casera noruega a buen precio: kjøttkaker (albóndigas con salsa), fiskekaker (tortitas de pescado) y, en temporada, ribbe navideño.','1 h','≈ NOK 200–300','Kaffistova Oslo','1229',1,[250,'NOK'],'19:00','com',0],
+['o-dam','OSL','Damstredet y Telthusbakken','Las calles de casitas de madera del siglo XVIII, de lo más bonito y menos turístico de Oslo.','45 min','gratis','Damstredet, Oslo','1230',1,[0,'NOK'],'9:30','pas',0],
+['o-hak','OSL','Hakone Coffee','Café de inspiración japonesa; hay uno en Karl Johans gate, cerca del punto del free tour.','20 min','≈ NOK 60','Hakone Coffee Karl Johans gate','1230',1,[60,'NOK'],'10:30','com',0],
+['o-barcode','OSL','Barcode Street Food','Mercado de comida con más de 13 puestos en Bjørvika, junto a la Ópera.','1 h','≈ NOK 150–250','Barcode Street Food, Oslo','1230',1,[200,'NOK'],'13:15','com',0],
+['o-opera','OSL','Techo de la Ópera','Caminar por el techo al atardecer, con vista al fiordo.','45 min','gratis','Oslo Opera House','1230',1,[0,'NOK'],'14:30','pas',0],
+['o-munch','OSL','Museo Munch','El Grito y el edificio frente al fiordo.','2 h','≈ NOK 185','MUNCH Oslo','1230',1,[185,'NOK'],'15:15','cul',0],
+['o-sauna','OSL','Sauna flotante en el fiordo','Sauna y chapuzón en el fiordo de Oslo, junto a la Ópera.','1,5 h','≈ NOK 300+','Oslo floating sauna','1230',0,[300,'NOK'],'17:30','exp',1],
+['o-pickle','OSL','Cena en The Little Pickle','Restaurante pequeño con Bib Gourmand de Michelin: buena relación calidad-precio. Revisa la dirección actual en Maps y reserva.','2 h','≈ NOK 400–600','The Little Pickle Oslo','1230',1,[450,'NOK'],'19:30','com',1],
+['o-nb','OSL','Biblioteca Nacional de Noruega','Sala de lectura histórica en Solli plass, de camino al bus 30. El 31 puede cerrar o abrir menos: revisa.','30 min','gratis','National Library of Norway','1231',1,[0,'NOK'],'10:00','cul',0],
+['o-folk','OSL','Museo del Pueblo Noruego','Museo al aire libre con más de 150 casas antiguas y una iglesia de madera medieval; muy bonito con nieve. Mar–dom 11:00–16:00 en invierno.','2 h','≈ NOK 200','Norsk Folkemuseum','1231',1,[200,'NOK'],'11:00','cul',0],
+['o-kontiki','OSL','Museo Kon-Tiki','La balsa de Thor Heyerdahl que cruzó el Pacífico. Algunas fuentes dicen que cierra el 31: confírmalo; si no abre, el Museo Fram está al lado.','1 h','≈ NOK 140','Kon-Tiki Museum','1231',1,[140,'NOK'],'13:30','cul',0],
+['o-aker','OSL','Aker Brygge y Tjuvholmen','Muelle con restaurantes y arquitectura moderna. Lo ves en el free tour del 30.','45 min','gratis','Aker Brygge','1231',1,[0,'NOK'],'15:00','pas',0],
+['o-astrup','OSL','Museo Astrup Fearnley','Arte contemporáneo en el edificio de Renzo Piano, al final de Tjuvholmen. El 31 puede no abrir: revisa.','1 h','≈ NOK 150','Astrup Fearnley Museet','1231',1,[150,'NOK'],'15:30','cul',0],
+['o-radhus','OSL','Plaza del Ayuntamiento','Donde se entrega el Nobel de la Paz. Lo ves en el free tour del 30.','30 min','gratis','Oslo City Hall','1231',1,[0,'NOK'],'16:30','cul',0],
+['o-akers','OSL','Fortaleza de Akershus','Murallas medievales con vista al fiordo. La ves en el free tour del 30.','45 min','gratis','Akershus Fortress','1231',1,[0,'NOK'],'17:00','pas',0],
+['o-vig','OSL','Parque Vigeland','Más de 200 esculturas; abierto siempre.','1,5 h','gratis','Vigeland Park','1231',0,[0,'NOK'],'10:00','pas',0],
+['o-holm','OSL','Holmenkollen','Trampolín de esquí, museo y vistas de la ciudad.','2–3 h','≈ NOK 160','Holmenkollen Ski Jump','1231',0,[160,'NOK'],'13:00','cul',0],
+['o-fuegos','OSL','Medianoche en el techo de la Ópera','Oslo ya no organiza fuegos oficiales y en el centro no se permiten los particulares: desde la Ópera o la colina de Ekeberg se ven los de los barrios. Si hay hielo, el techo puede cerrar.','1 h','gratis','Oslo Opera House','1231',0,[0,'NOK'],'23:30','noc',0],
+['o-math','OSL','Mathallen','Mercado gastronómico junto al río Akerselva.','1,5 h','variable','Mathallen Oslo','1229',0,null,'19:00','com',0],
+['o-hist','OSL','Museo Histórico (piezas vikingas)','El Museo de Barcos Vikingos está cerrado hasta 2027; parte de sus objetos se exhibe aquí, junto al Palacio Real.','1 h','≈ NOK 140','Historical Museum Oslo','1230',0,[140,'NOK'],'10:00','cul',0],
+['o-pinne','OSL','Comida navideña noruega','Temporada de ribbe (panceta asada), pinnekjøtt (costillas de cordero) y lutefisk. Engebret Café, el restaurante más antiguo de Oslo, los sirve; reserva.','2 h','≈ NOK 500+','Engebret Café Oslo','1230',0,[500,'NOK'],'19:30','com',1],
+['o-polse','OSL','Pølse i lompe','El snack noruego por excelencia: salchicha envuelta en tortilla de papa, en cualquier 7-Eleven o Narvesen.','10 min','≈ NOK 40','7-Eleven Karl Johans gate Oslo','1231',0,[40,'NOK'],'14:30','com',0],
+['t-catedral','TRO','Catedral del Ártico','Iglesia triangular de 1965, iluminada por dentro.','45 min','≈ NOK 100','Arctic Cathedral Tromsø','0102',1,[100,'NOK'],'11:00','cul',0],
+['t-somm','TRO','Tour de fiordos a Sommarøy','Tour de fiordos e islas con comida caliente, por Kvaløya hasta Sommarøy. Elegiste este en vez del kayak.','≈ 5 h','desde NOK 1,850','Sommarøy','0103',1,[1850,'NOK'],'9:30','nat',1],
+['t-orcas','TRO','Avistamiento de orcas','Alternativa a Sommarøy: ocupa las mismas horas. Temporada hasta principios de febrero.','8–10 h','NOK 1,900–3,400','Skjervøy whale safari','0103',1,[1900,'NOK'],'8:00','nat',1],
+['t-perros','TRO','Trineo de perros (tú conduces)','Lo más económico: Breivikeidet desde NOK 2,190 con transporte. Kvaløya Husky, más largo, desde NOK 2,490.','4–6 h','NOK 2,190–2,490','Breivikeidet husky Tromsø','0104',1,[2190,'NOK'],'9:00','exp',1],
+['t-magic','TRO','Magic Ice Bar','Esculturas de hielo y una bebida en vaso de hielo; prestan poncho y guantes. Kirkegata 4, 14:00–22:00.','45 min','NOK 300–375','Magic Ice Tromsø','0104',1,[300,'NOK'],'19:00','noc',0],
+['t-fjell','TRO','Teleférico Fjellheisen','Mirador sobre la ciudad; de noche, auroras si hay suerte.','1,5 h','≈ NOK 500','Fjellheisen','0104',1,[500,'NOK'],'21:00','nat',0],
+['t-renos','TRO','Renos y cultura sami, sin trineo','Dar de comer a los renos, lavvu y relatos sami. Express desde NOK 1,195 (10:15) o con comida caliente y joik desde NOK 1,690.','3,5–5 h','NOK 1,195–1,690','Tromsø Arctic Reindeer','0105',1,[1195,'NOK'],'10:15','exp',1],
+['t-polaria','TRO','Polaria','Acuario ártico con focas barbudas, junto al puerto.','1,5 h','≈ NOK 300','Polaria Tromsø','0105',1,[300,'NOK'],'15:00','cul',0],
+['t-mack','TRO','Ølhallen (cervecería Mack)','Bar histórico de la cervecería más al norte de Noruega.','1,5 h','variable','Ølhallen Tromsø','0105',1,null,'19:30','com',0],
+['t-motos','TRO','Motos de nieve en Camp Tamok','Más caro que en Rovaniemi. Hace falta licencia de conducir.','5–7 h','NOK 2,145–3,400','Camp Tamok','0105',0,[2145,'NOK'],'9:00','exp',1],
+['t-dock','TRO','Mirador y Lookout Bar de The Dock 69°39','Bar en la azotea del piso 12 del hotel The Dock 69°39 by Scandic: vista de 360° de la ciudad, el puerto y las montañas.','1–1,5 h','lo que consumas','The Dock 69°39 by Scandic Tromsø','0101',1,null,'20:00','noc',0],
+['t-mcd','TRO','McDonald\'s de Tromsø','Uno de los McDonald\'s más al norte del mundo. Útil el 1 de enero, cuando casi todo está cerrado.','45 min','≈ NOK 150','McDonald\'s Tromsø','0101',1,[150,'NOK'],'18:30','com',0],
+['t-rak','TRO','Raketten: hot dog de reno','Quiosco diminuto en el centro, famoso por sus hot dogs de salchicha de reno. Hay también de res y de cerdo.','20 min','≈ NOK 100','Raketten Bar & Pølse Tromsø','0102',1,[100,'NOK'],'12:30','com',0],
+['t-full','TRO','Full Steam','Restaurante de pescado en el muelle, con sopa de pescado y un pequeño museo de la pesca.','1,5 h','≈ NOK 300–600','Full Steam Tromsø','0103',1,[300,'NOK'],'19:00','com',1],
+['t-pust','TRO','Pust, sauna flotante','Sauna sobre el agua en el muelle, con vista al puerto; si te animas, chapuzón en el mar. Reserva turno.','1–1,5 h','≈ NOK 300–450','Pust sauna Tromsø','0104',1,[300,'NOK'],'11:00','exp',1],
+['t-biblio','TRO','Biblioteca de Tromsø','Edificio con techo curvo como una vela, cálido y gratis. Buen refugio para el frío.','45 min','gratis','Tromsø bibliotek og byarkiv','0105',1,[0,'NOK'],'11:00','cul',0],
+['t-costa','TRO','Paseo por el muelle','Del puerto de Prostneset a Polaria por la orilla: barcos, montañas nevadas y la Catedral del Ártico enfrente.','1 h','gratis','Stortorget Tromsø','0105',1,[0,'NOK'],'13:30','pas',0],
+['t-tele','TRO','Playa Telegrafbukta','Playa al sur de la isla, con poca luz artificial: buen sitio para buscar auroras si el cielo está despejado.','1–2 h','gratis','Telegrafbukta Tromsø','0105',1,[0,'NOK'],'21:00','nat',0],
+['t-alp','TRO','Tromsø Alpinsenter','Pistas de esquí sobre la ciudad. Ya tienes la clase en Rovaniemi: solo si quieres repetir.','2–3 h','variable','Tromsø Alpinsenter','0105',1,null,'11:00','exp',0],
+['t-bus','TRO','Sommarøy en autobús (más barato que el tour)','Autobús turístico Arctic Route desde Prostneset, desde NOK 990, o el bus público 420 de Svipper. Revisa horarios: hay pocas salidas en invierno.','5–6 h','NOK 990 o boleto de bus','Sommarøy','0103',1,[990,'NOK'],'9:30','nat',1],
+['t-til','TRO','Jersey del Tromsø IL','Tienda del club en el estadio Alfheim, Stadionvegen 3, 2.º piso por la entrada principal; abre entre semana de día. El 4 de enero es lunes.','45 min','≈ NOK 900','Alfheim stadion Tromsø','0104',1,null,'13:00','pas',0],
+['r-santa','ROV','Santa Claus Village y Círculo Polar','Cruzar la línea del Círculo Polar Ártico y visitar a Santa en su oficina: entrar es gratis; la foto oficial se paga aparte.','2 h','gratis (foto aparte)','Santa Claus Village','0106',1,[0,'EUR'],'13:30','pas',0],
+['r-post','ROV','Oficina de Correos de Santa','Manda una postal con el sello especial del Círculo Polar; puedes programarla para que llegue en Navidad.','30 min','≈ €2–5 la postal','Santa Claus Main Post Office','0106',1,[5,'EUR'],'15:00','cul',0],
+['r-salmon','ROV','Santa\'s Salmon Place','Salmón asado a la leña dentro de una kota (tienda lapona), en la misma villa. Muy típico; revisa horario.','1 h','≈ €25–35','Santa\'s Salmon Place','0106',1,[30,'EUR'],'15:45','com',0],
+['r-puente','ROV','Puente de la Vela del Leñador','Jätkänkynttilä: el puente iluminado sobre el río Kemijoki, símbolo de la ciudad. La orilla es buen sitio para ver auroras. No camines sobre el hielo del río: está prohibido.','30 min','gratis','Jätkänkynttilä bridge','0106',1,[0,'EUR'],'20:00','noc',0],
+['r-wntr','ROV','WNTR Sauna: sauna y nado en hielo','Sauna pública junto al río Kemijoki con zona protegida para meterse al agua helada y fogata. Lo más finlandés que hay, y perfecto después del tour.','1,5–2 h','entrada única; revisa precio','WNTR Sauna Rovaniemi','0107',1,[30,'EUR'],'17:00','exp',1],
+['r-cena','ROV','Cena lapona en Nili','El clásico: poronkäristys (reno salteado con puré y arándanos rojos) o sopa de salmón, en una cabaña de troncos del centro. Muy pedido en invierno: reserva.','1,5 h','≈ €30–45','Nili Rovaniemi','0107',1,[35,'EUR'],'19:30','com',1],
+['r-koro','ROV','Cascadas congeladas de Korouoma','Caminata por el cañón con comida en fogata. Buen plan para el día libre del 7.','6–8 h','≈ €89 a US$260','Korouoma','0107',1,[89,'EUR'],'8:30','nat',1],
+['r-ski','ROV','Clase de esquí o snowboard para principiantes','Ounasvaara: «Easy Start» privada con forfait y equipo, €129 por persona al ir los dos. «Group Start» del 21 dic al 10 ene.','3 h','€129 c/u','Ounasvaara ski resort','0108',1,[129,'EUR'],'10:00','exp',1],
+['r-motos','ROV','Motos de nieve 2 h','Lapland Safaris desde €119 (moto compartida; +€50 para ir solo). Lleva tu licencia.','2 h','€119–169','Lapland Safaris Rovaniemi','0108',1,[119,'EUR'],'16:00','exp',1],
+['r-kart','ROV','Karting sobre hielo','Lapland Winter Park desde €65, Arctic Ice Karting €75, Santa\'s Motor Park €89. Altura mínima 150 cm.','1–1,5 h','€65–89','Lapland Winter Park ice karting','0109',1,[65,'EUR'],'10:00','exp',1],
+['r-arkt','ROV','Arktikum','Museo del Ártico y de Laponia, con una galería de cristal sobre el río.','2 h','≈ €20','Arktikum Rovaniemi','0109',1,[20,'EUR'],'13:30','cul',0],
+['r-pesca','ROV','Pesca en lago congelado','Perforar el hielo y pescar; algunos incluyen trineo.','3 h','≈ €80–120','Rovaniemi ice fishing','0109',1,[80,'EUR'],'10:00','nat',1],
+['r-aurora','ROV','Caza de auroras en Laponia','Salida nocturna lejos de las luces de la ciudad.','3–4 h','≈ €80–120','Rovaniemi aurora hunting','0108',0,[80,'EUR'],'21:00','noc',1],
+['r-perros','ROV','Huskies en Rovaniemi (para comparar)','Safaris cortos ≈ €150–160; paisaje de bosque plano. En Tromsø cuesta parecido y luce más.','1,5–2 h','≈ €150–160','Rovaniemi husky safari','0109',0,[150,'EUR'],'10:00','exp',1],
+['r-biblio','ROV','Biblioteca de Alvar Aalto','La biblioteca de la ciudad, diseñada por Alvar Aalto, el arquitecto finlandés más famoso, con salas escalonadas y luz natural. Al lado está la sala Lappia, también suya.','45 min','gratis','Rovaniemi City Library','0108',1,[0,'EUR'],'15:00','cul',0],
+['r-cafe','ROV','Café finlandés: leipäjuusto y korvapuusti','Prueba leipäjuusto (queso horneado que rechina) con mermelada de mora ártica (lakka) y un korvapuusti (rollo de canela con cardamomo).','45 min','≈ €8–12','cafe Rovaniemi centre','0108',1,[10,'EUR'],'16:00','com',0],
+['r-lordi','ROV','Plaza de Lordi','La plaza del centro con la placa de Lordi, la banda de monstruos de Rovaniemi que ganó Eurovisión.','15 min','gratis','Lordi Square, Rovaniemi','0108',1,[0,'EUR'],'17:00','pas',0],
+['r-ounas','ROV','Auroras desde Ounasvaara','La colina sobre la ciudad: menos luz y vista amplia. Gratis si vas por tu cuenta en taxi; revisa la previsión de auroras.','1–2 h','gratis + taxi','Ounasvaara','0108',1,[0,'EUR'],'21:00','noc',0],
+['r-lohi','ROV','Sopa de salmón (lohikeitto)','Sopa cremosa de salmón con papa y eneldo: la comida de invierno por excelencia en Finlandia. La sirven en casi cualquier restaurante a la hora de comer.','45 min','≈ €15','lohikeitto Rovaniemi','0109',1,[15,'EUR'],'12:30','com',0],
+['r-pilke','ROV','Pilke: centro de los bosques','Junto al Arktikum, interactivo y divertido sobre los bosques del norte; buen complemento.','1 h','≈ €10','Pilke Science Centre','0109',1,[10,'EUR'],'15:30','cul',0],
+['r-spark','ROV','SantaPark','Cueva subterránea navideña con talleres de duendes. Para quien quiere más Navidad; es caro para lo que es.','2 h','≈ €40+','SantaPark Rovaniemi','0106',0,[40,'EUR'],'16:00','exp',1],
+['r-fcsc','ROV','Jersey del FC Santa Claus','El equipo de Rovaniemi. Christmas House Santa\'s Shop, dentro de Santa Claus Village (Tähtikuja 2), vende sus jerseys, gorros y bufandas; abre todo el año.','20 min','revisa precio','Christmas House Santas Shop Santa Claus Village','0106',1,null,'14:30','pas',0],
+['h-usp','HEL','Catedral Uspenski','La catedral ortodoxa de ladrillo rojo junto al puerto. La ves en el free tour del 10; si quieres entrar, los domingos abre por la tarde.','30 min','gratis','Uspenski Cathedral','0110',1,[0,'EUR'],'12:45','cul',0],
+['h-fazer','HEL','Café Fazer','La cafetería clásica de la marca de chocolates finlandesa: pastel, korvapuusti y chocolate caliente.','45 min','≈ €12–18','Fazer Café Kluuvikatu','0110',1,[15,'EUR'],'13:45','com',0],
+['h-alek','HEL','Aleksanterinkatu','La calle comercial principal, con luces de invierno y la tienda Stockmann. Esplanadi ya lo ves en el free tour.','45 min','gratis','Aleksanterinkatu, Helsinki','0110',1,[0,'EUR'],'14:45','pas',0],
+['h-oodi','HEL','Biblioteca Oodi','Edificio de madera espectacular con terraza; gratis y abierta el domingo.','1 h','gratis','Oodi Helsinki','0110',1,[0,'EUR'],'12:45','cul',0],
+['h-kamppi','HEL','Capilla del Silencio de Kamppi','Capilla de madera curva en plena plaza, de las joyas de la arquitectura de Helsinki. Gratis.','15 min','gratis','Kamppi Chapel','0110',1,[0,'EUR'],'15:30','cul',0],
+['h-savotta','HEL','Cena finlandesa en Savotta','Cocina tradicional finlandesa frente a la Plaza del Senado: sopa de salmón, reno, pan de centeno. Reserva.','1,5 h','≈ €35–50','Ravintola Savotta Helsinki','0110',1,[40,'EUR'],'19:00','com',1],
+['h-kirja','HEL','Biblioteca Nacional de Finlandia','Sala de lectura con cúpula, de las bibliotecas más bonitas de Europa, junto a la Plaza del Senado. Abre de lunes a viernes.','30 min','gratis','National Library of Finland','0111',1,[0,'EUR'],'9:30','cul',0],
+['h-temp','HEL','Iglesia de la Roca','Iglesia excavada en granito. Revisa horario: a veces cierra por ceremonias.','45 min','≈ €8','Temppeliaukio Church','0111',1,[8,'EUR'],'10:15','cul',0],
+['h-sib','HEL','Monumento a Sibelius','Escultura de 600 tubos de acero en homenaje al compositor, en un parque junto al mar.','20 min','gratis','Sibelius Monument','0111',1,[0,'EUR'],'11:00','pas',0],
+['h-seura','HEL','Isla de Seurasaari','El museo al aire libre solo abre en verano, pero la isla es gratis todo el año: puente de madera, bosque nevado y mar congelado.','1 h','gratis','Seurasaari','0111',1,[0,'EUR'],'11:30','nat',0],
+['h-regatta','HEL','Café Regatta','Cabaña roja a la orilla del mar, famosa por sus korvapuusti; afuera hay fogata para asar salchichas. Muy local.','45 min','≈ €8','Café Regatta','0111',1,[8,'EUR'],'12:45','com',0],
+['h-mercado','HEL','Vanha Kauppahalli: sopa de salmón','Mercado cubierto de 1889. Prueba la lohikeitto, el pan de centeno y las karjalanpiirakka (empanaditas carelias de arroz). Cierra en domingo.','45 min','≈ €15','Old Market Hall Helsinki','0111',1,[15,'EUR'],'13:45','com',0],
+['h-suom','HEL','Fortaleza de Suomenlinna','Isla fortaleza a 15 min en ferry público; se camina aunque oscurezca.','2,5 h','≈ €3 el ferry','Suomenlinna','0111',1,[3,'EUR'],'14:30','nat',0],
+['h-loyly','HEL','Sauna Löyly y baño en el mar','Sauna de humo y de leña con chapuzón en el Báltico helado; 2 h por ≈ €25–27. Reserva turno.','2 h','≈ €25–27','Löyly Helsinki','0111',1,[25,'EUR'],'18:00','exp',1],
+['h-nacional','HEL','Museo Nacional de Finlandia (cerrado)','Cerrado por renovación; reabriría como pronto en la primavera de 2027. No se puede visitar en este viaje.','—','cerrado','National Museum of Finland','0111',1,null,'10:00','cul',0],
+['h-hjk','HEL','Jersey del HJK Helsinki','El club más grande de Finlandia. No encontré tienda física confirmada: revisa la tienda oficial en hjk.fi/store.','—','≈ €70–90','HJK Helsinki Bolt Arena','0110',1,null,'17:00','pas',0],
+['l-museo','ALA','Museo de Åland','Historia y arte de las islas bajo un mismo techo. Invierno: mar–dom 11:00–17:00 (jueves hasta 19:00), cerrado los lunes.','1 h','≈ €10','Ålands museum','0112',1,[10,'EUR'],'15:00','cul',0],
+['l-torg','ALA','Torggatan','La calle peatonal del centro, con tiendas y cafés.','30 min','gratis','Torggatan, Mariehamn','0112',1,[0,'EUR'],'16:15','pas',0],
+['l-goran','ALA','Iglesia de San Jorge','La iglesia de Mariehamn, de estilo modernista nórdico, junto al centro.','20 min','gratis','S:t Görans kyrka, Mariehamn','0112',1,[0,'EUR'],'16:45','cul',0],
+['l-pann','ALA','Panqueque de Åland','Postre típico de sémola horneada con compota de ciruela y crema. Pide también pan negro de Åland (svartbröd).','1 h','≈ €8','Mariehamn cafe','0112',1,[8,'EUR'],'18:00','com',0],
+['l-espl','ALA','Västra Esplanadgatan','La avenida de los mil tilos que cruza la ciudad de puerto a puerto: paseo tranquilo.','30 min','gratis','Västra Esplanadgatan, Mariehamn','0113',1,[0,'EUR'],'9:30','pas',0],
+['l-holmen','ALA','Lilla Holmen','Islita-parque unida por un puente, junto al mar. En verano tiene animales y café; en invierno es solo un paseo.','30 min','gratis','Lilla Holmen, Mariehamn','0113',1,[0,'EUR'],'10:00','nat',0],
+['l-sjo','ALA','Sjökvarteret','El barrio marinero, con talleres de barcos de madera y museo, en el puerto este.','1 h','gratis','Sjökvarteret Mariehamn','0113',1,[0,'EUR'],'10:45','pas',0],
+['l-ifk','ALA','Jersey del IFK Mariehamn','El equipo de Åland en la liga finlandesa. No tiene tienda; la oficina del club en el estadio Wiklöf Holding Arena abre entre semana de 10:00 a 16:00: pregunta ahí.','30 min','≈ €50–70','Wiklöf Holding Arena, Mariehamn','0113',1,null,'11:45','pas',0],
+['s-strom','EST','Nystekt Strömming','Puesto callejero de arenque del Báltico recién frito, con puré y pepinillos o en pan. Muy local y barato. Kornhamnstorg, en Gamla Stan.','30 min','≈ SEK 100–150','Nystekt Strömming Kornhamnstorg','0114',1,[120,'SEK'],'12:45','com',0],
+['s-palacio','EST','Palacio Real por dentro','Salones de gala y, en el sótano, la Armería Real (Livrustkammaren), que es gratis. Puede cerrar por actos oficiales: revisa.','1,5 h','≈ SEK 200','Royal Palace Stockholm','0114',1,[200,'SEK'],'13:30','cul',0],
+['s-nobel','EST','Museo del Premio Nobel','En la misma Stortorget: la historia de los premios y sus ganadores. Abre hasta tarde.','1 h','≈ SEK 150','Nobel Prize Museum','0114',1,[150,'SEK'],'15:15','cul',0],
+['s-foto','EST','Fotografiska','Museo de fotografía en Södermalm con cafetería con vistas; abre hasta tarde.','1,5 h','≈ SEK 200+','Fotografiska Stockholm','0114',1,[200,'SEK'],'17:00','cul',0],
+['s-kvarn','EST','Köttbullar en Kvarnen','Cervecería clásica de 1908 en Södermalm: albóndigas suecas con puré, salsa y mermelada de arándano rojo.','1,5 h','≈ SEK 250','Kvarnen Stockholm','0114',1,[250,'SEK'],'19:00','com',1],
+['s-viking','EST','Vikingaliv','Museo de los vikingos junto al Vasa, con un recorrido narrado. Sustituye bien al de Oslo, que está cerrado.','1 h','≈ SEK 200','Vikingaliv','0115',1,[200,'SEK'],'9:45','cul',0],
+['s-vasa','EST','Museo Vasa','El imprescindible: barco de guerra de 1628 que se hundió en su viaje inaugural y se conserva casi intacto. Hay visitas guiadas gratis en inglés.','2 h','≈ SEK 230','Vasa Museum','0115',1,[230,'SEK'],'11:00','cul',0],
+['s-skansen','EST','Skansen','Museo al aire libre con casas antiguas y animales nórdicos (alces, osos). En invierno cierra temprano, hacia las 15:00.','2 h','≈ SEK 150','Skansen','0115',1,[150,'SEK'],'13:00','cul',0],
+['s-abba','EST','Museo de ABBA','Interactivo y divertido: cantas con hologramas.','1,5 h','≈ SEK 300','ABBA The Museum','0115',1,[300,'SEK'],'15:15','cul',0],
+['s-aifur','EST','Cena vikinga en Aifur','Restaurante temático vikingo en Gamla Stan (Västerlånggatan 68): hidromiel, carnes y ambiente de banquete. Abre viernes y sábado: reserva.','2 h','≈ SEK 400–600','Aifur Krog & Bar Stockholm','0115',1,[450,'SEK'],'19:30','com',1],
+['s-metro','EST','Arte en el metro','Las estaciones pintadas como cuevas: T-Centralen, Kungsträdgården, Solna Centrum y Rådhuset, con su roca roja y columnas de piedra.','1,5 h','pase SL','Rådhuset metro station','0116',1,[40,'SEK'],'9:30','pas',0],
+['s-stad','EST','Ayuntamiento (Stadshuset)','Visita guiada al Salón Dorado y al Salón Azul, donde se celebra el banquete Nobel. Solo con visita guiada: compra horario.','1 h','≈ SEK 150','Stockholm City Hall','0116',1,[150,'SEK'],'12:00','cul',1],
+['s-saluhall','EST','Östermalms Saluhall','Mercado gourmet de 1888: gravlax, arenques en escabeche (sill), räksmörgås (sándwich de camarones) y quesos. Aquí venden latas de surströmming.','1 h','≈ SEK 200–300','Östermalms Saluhall','0116',1,[250,'SEK'],'13:00','com',0],
+['s-fika','EST','Fika en Vete-Katten','Pastelería clásica: kanelbulle (canela), kardemummabulle (cardamomo), prinsesstårta (pastel verde de mazapán) y, en enero, la primera semla de la temporada.','45 min','≈ SEK 100–150','Vete-Katten Stockholm','0116',1,[120,'SEK'],'14:15','com',0],
+['s-skinn','EST','Skinnarviksberget','El punto natural más alto del centro: una subida corta por roca con vista a todo Estocolmo. Lleva calzado con agarre: puede haber hielo.','45 min','gratis','Skinnarviksberget','0116',1,[0,'SEK'],'15:00','nat',0],
+['s-mont','EST','Mirador de Monteliusvägen','Paseo sobre el agua con vista de Gamla Stan y el Ayuntamiento, a 5 min de Skinnarviksberget.','30 min','gratis','Monteliusvägen','0116',1,[0,'SEK'],'15:45','pas',0],
+['s-surs','EST','Picnic de surströmming','El arenque fermentado más famoso (y apestoso). En enero los restaurantes no lo sirven: compra una lata en el súper o en Östermalms Saluhall y ábrela afuera, en un parque, lejos de la ropa. Se come en tunnbröd (pan plano) con papa, cebolla y crema agria. No la lleves en el avión: muchas aerolíneas la prohíben.','45 min','≈ SEK 80–120 la lata','Långholmen Stockholm','0116',1,[100,'SEK'],'16:30','exp',0],
+['s-pelikan','EST','Cena en Pelikan','Salón de cerveza clásico de Södermalm, de cocina casera sueca (husmanskost): albóndigas, pyttipanna y arenque. Reserva.','1,5 h','≈ SEK 300–400','Pelikan Stockholm','0116',1,[350,'SEK'],'19:30','com',1],
+['s-skate','EST','Patinar en Kungsträdgården','Pista de hielo al aire libre en pleno centro; rentan patines.','1 h','≈ SEK 100 la renta','Kungsträdgården ice rink','0117',1,[100,'SEK'],'10:00','exp',0],
+['s-godis','EST','Dulces suecos (lösgodis)','Los suecos compran dulces a granel por peso: prueba los de regaliz salado (salmiak). Cualquier súper o tienda Pick & Mix.','20 min','≈ SEK 50','Sockerbit Stockholm','0117',1,[50,'SEK'],'11:15','com',0],
+['s-nord','EST','Nordiska museet','Museo de la vida y el diseño nórdico, en un edificio-castillo en Djurgården.','1,5 h','≈ SEK 180','Nordiska museet','0115',0,[180,'SEK'],'15:00','cul',0],
+['s-aik','EST','Jersey del AIK','Tienda oficial dentro del estadio Strawberry Arena, en Solna, a unos 15 min a pie de la estación de metro Solna Centrum (una de las más bonitas). Revisa el horario del sábado en aikshop.se.','45 min','≈ SEK 800–900','Strawberry Arena Solna','0116',1,null,'10:15','pas',0],
+['s-icebar','EST','Icebar Stockholm','Otro bar de hielo, de los creadores del Icehotel, si te gustó el de Tromsø.','45 min','≈ SEK 250','Icebar Stockholm','0114',0,[250,'SEK'],'20:30','noc',1],
+['s-biblio','EST','Biblioteca Municipal de Asplund (cerrada)','La rotonda de libros más fotografiada del mundo está cerrada por obras hasta 2027–2028.','—','cerrada','Stockholm Public Library','0116',0,null,'10:00','cul',0]];
+const AI={};A.forEach(a=>AI[a[0]]=a);
+const CAT={exp:'Experiencias',nat:'Naturaleza',cul:'Cultura',com:'Comida',noc:'De noche',pas:'Paseos'};
+const FX={EUR:21,USD:18.5,NOK:1.8,SEK:1.9,DKK:2.8};
+const PAX=2;
+const mxn=a=>a&&a[9]?Math.round(a[9][0]*FX[a[9][1]]/10)*10:0;
+const slotOf=t=>{if(t==='día completo')return 'm';const m=/^(\d{1,2}):/.exec(t||'');if(!m)return 'a';const h=+m[1];return h<12?'m':h<17?'a':'n'};
+const tkey=t=>{const m=/^(\d{1,2}):(\d\d)/.exec(t||'');return m?(+m[1]*60+ +m[2]):null};
+const dayDate=id=>{const m=+id.slice(0,2),d=+id.slice(2);return new Date(m===12?2026:2027,m-1,d)};
+const dLabel=id=>{const t=dayDate(id);return t.getDate()+' '+M[t.getMonth()]};
+
+/* state: added {day:[ids]}, done {"day|key":true}, booked {id:true}, todo {k:true}, day */
+const LS='nordico-app-v2';
+const clean=v=>{const o={added:{},done:{},booked:{},todo:{}};if(!v||typeof v!=='object')return o;
+  if(v.added&&typeof v.added==='object')for(const k of Object.keys(v.added))if(DI[k]!=null&&Array.isArray(v.added[k])){const a=[...new Set(v.added[k].filter(x=>AI[x]))];if(a.length)o.added[k]=a}
+  for(const f of ['done','booked','todo'])if(v[f]&&typeof v[f]==='object')for(const k of Object.keys(v[f]))if(v[f][k])o[f][k]=true;return o};
+let st=clean({"added": {"0101": ["t-mcd", "t-dock"], "0102": ["t-catedral", "t-rak"], "0103": ["t-somm", "t-full"], "0104": ["t-pust", "t-til", "t-magic", "t-fjell"], "0105": ["t-biblio", "t-costa", "t-polaria", "t-mack", "t-tele"], "0106": ["r-santa", "r-fcsc", "r-post", "r-salmon", "r-puente"], "0107": ["r-wntr", "r-cena"], "0108": ["r-ski", "r-biblio", "r-cafe", "r-lordi", "r-ounas"], "0109": ["r-kart", "r-lohi", "r-arkt", "r-pilke"], "0110": ["h-oodi", "h-fazer", "h-alek", "h-kamppi", "h-savotta"], "0111": ["h-kirja", "h-temp", "h-sib", "h-seura", "h-regatta", "h-mercado", "h-suom", "h-loyly"], "0112": ["l-museo", "l-torg", "l-goran", "l-pann"], "0113": ["l-espl", "l-holmen", "l-sjo", "l-ifk"], "0114": ["s-strom", "s-palacio", "s-nobel", "s-foto", "s-kvarn"], "0115": ["s-viking", "s-vasa", "s-skansen", "s-abba", "s-aifur"], "0116": ["s-metro", "s-aik", "s-stad", "s-saluhall", "s-fika", "s-skinn", "s-mont", "s-surs", "s-pelikan"], "0117": ["s-skate", "s-godis"], "0118": ["a-rijks", "a-canal"], "1226": ["a-ajax"], "1227": ["c-natmus", "c-polse", "c-fck", "c-tivoli"], "1228": ["c-ros", "c-torv", "c-marmol", "c-sire", "c-smor", "c-biblio", "c-dac", "c-salv", "c-chr", "c-norr"], "1229": ["o-ocha", "o-julv", "o-tull", "o-kaff"], "1230": ["o-dam", "o-hak", "o-barcode", "o-opera", "o-munch", "o-sauna", "o-pickle"], "1231": ["o-nb", "o-folk", "o-kontiki", "o-astrup", "o-fuegos"]}});
+const today=new Date(),tid=String(today.getMonth()+1).padStart(2,'0')+String(today.getDate()).padStart(2,'0');
+const ti=D.findIndex(d=>d[0]===tid&&dayDate(d[0]).getFullYear()===today.getFullYear());
+let day=ti>=0?ti:0;
+try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v)st=clean(v);if(ti<0&&v&&Number.isInteger(v.day)&&v.day>=0&&v.day<D.length)day=v.day}catch(e){}
+let dbDoc=null,writing=Promise.resolve();
+const status=$('status');
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({...st,day}))}catch(e){}};
+const save=()=>{persist();renderAll()};
+
+/* scenes */
+const sky=(a,b)=>`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="200" fill="url(#sk)"/>`;
+const waves=(y,c)=>{let w="";for(let i=0;i<6;i++){const x=(i*73)%380,yy=y+6+i*5%22;w+=`<path d="M${x} ${yy} h26" stroke="${c}" stroke-width="2" stroke-linecap="round" opacity=".45"/>`}return w};
+const stars=(n,h,seed)=>{let s=seed,o='';const r=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<n;i++)o+=`<circle cx="${(r()*400).toFixed(1)}" cy="${(r()*h).toFixed(1)}" r="${(r()*1.2+.3).toFixed(2)}" fill="#fff" opacity=".8"/>`;return o};
+const houses=(cols,base,w,gable)=>{let h='';cols.forEach((c,i)=>{const x=i*w,ht=48+((i*37)%5)*6,y=base-ht;
+  const roof=gable==='bell'?`Q${x+w*.15} ${y} ${x+w*.25} ${y-12} Q${x+w/2} ${y-26} ${x+w*.75} ${y-12} Q${x+w*.85} ${y} ${x+w} ${y}`:`L${x+w/2} ${y-16} L${x+w} ${y}`;
+  h+=`<path d="M${x} ${base} V${y} ${roof} V${base}Z" fill="${c}"/><rect x="${x+w-7}" y="${y-4}" width="7" height="${ht+4}" fill="#000" opacity=".12"/>`;
+  for(let r=0;r<3;r++)for(let k=0;k<2;k++)h+=`<rect x="${x+w*.2+k*w*.36}" y="${y+8+r*14}" width="${w*.22}" height="9" fill="#fff6d8" opacity="${(i+r+k)%3?'.85':'.35'}"/>`});return h};
+const SC={
+MEX:()=>sky('#0b1a3a','#3a2f6b')+stars(50,120,5)+`<path d="M0 160 h30 v-30 h18 v30 h14 v-52 h22 v52 h16 v-24 h20 v24 h12 v-70 h26 v70 h18 v-38 h22 v38 h16 v-58 h18 v58 h20 v-30 h24 v30 h18 v-46 h22 v46 h26 v-26 h20 v40 H0Z" fill="#1d1640"/><rect y="170" width="400" height="30" fill="#140f2e"/><g transform="translate(248 52) rotate(-14)"><path d="M0 10 L70 6 Q82 6 84 10 Q82 14 70 14 L0 12Z" fill="#e8eef7"/><path d="M30 10 L50 -14 L58 -14 L46 10Z M30 12 L50 34 L58 34 L46 12Z" fill="#c9d4e6"/><path d="M2 10 L-6 -2 L2 -2 L10 10Z" fill="#c9d4e6"/></g>`,
+AMS:()=>sky('#2b3f66','#e9a77c')+houses(['#7a3a24','#4a2a1e','#9a5a2e','#5b3a2a','#3f2a22','#8a4a2a','#6a3a26','#4f2f24','#7d4a30','#5a3424'],150,40,'bell')+`<rect y="150" width="400" height="50" fill="#1f3550"/><path d="M120 150 Q200 112 280 150" stroke="#2a2a30" stroke-width="12" fill="none"/><path d="M128 150 Q200 120 272 150" fill="#1f3550"/>${waves(160,'#ffd98a')}<g fill="#ffd98a">${[60,150,250,340].map(x=>`<circle cx="${x}" cy="118" r="2.5"/>`).join('')}</g>`,
+COP:()=>sky('#93c2dc','#eef6f8')+houses(['#e3a52f','#c8443a','#2f6f9e','#e07b39','#f2d36b','#b33a3a','#3a8a7a','#e3a52f','#d9643a','#4a76b0'],148,40,'gable')+`<rect y="148" width="400" height="52" fill="#2a6a88"/><path d="M90 172 h120 l-14 14 h-92Z" fill="#7a3a24"/><path d="M150 172 V96" stroke="#5a3a24" stroke-width="3"/><path d="M152 100 L196 166 H152Z" fill="#f4efe2"/>${waves(176,'#cfe6ef')}`,
+OSL:()=>sky('#8cc8e2','#e6f4f9')+`<circle cx="322" cy="48" r="17" fill="#fff6d8"/><path d="M0 132 Q60 108 120 126 T240 120 T400 124 V200 H0Z" fill="#a9c9d6"/><path d="M0 146 Q90 128 180 142 T400 138 V200 H0Z" fill="#6f9fb2"/><rect y="150" width="400" height="50" fill="#2a6a88"/><rect x="236" y="100" width="24" height="50" fill="#e4ebee"/><rect x="250" y="100" width="10" height="50" fill="#c6d3d9"/><path d="M96 150 L232 112 L312 150Z" fill="#f6f9fa"/><path d="M232 112 L312 150 H232Z" fill="#d3dfe4"/><path d="M200 121 L232 112 V150 H200Z" fill="#3d6273"/><path d="M96 150 H312 L284 162 H124Z" fill="#fff" opacity=".22"/>`+waves(160,'#cfe6ef'),
+TRO:()=>sky('#04121f','#16465f')+stars(40,110,11)+`<defs><linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dffc4" stop-opacity="0"/><stop offset=".6" stop-color="#5df0a8" stop-opacity=".75"/><stop offset="1" stop-color="#5df0a8" stop-opacity="0"/></linearGradient></defs><path d="M0 96 C70 30 150 92 230 44 S350 52 400 22 V64 C330 92 260 74 220 100 S80 80 0 122Z" fill="url(#au)"/><path d="M40 70 C120 30 180 70 260 30 S360 30 400 10 V30 C340 52 280 50 240 66 S110 66 40 92Z" fill="url(#au)" opacity=".55"/><path d="M0 140 L70 92 L120 120 L190 82 L262 124 L322 96 L400 128 V200 H0Z" fill="#dfeaf0"/><path d="M70 92 L120 120 L96 134Z M190 82 L262 124 L220 132Z M322 96 L400 128 L360 136Z" fill="#b5c9d4"/><rect y="160" width="400" height="40" fill="#0d2c3e"/><path d="M164 160 L200 104 L236 160Z" fill="#f4f8fa"/><path d="M200 104 L236 160 H200Z" fill="#cfdde5"/><path d="M176 160 L200 122 L224 160 M188 160 L200 140 L212 160" stroke="#a9bfcb" stroke-width="2" fill="none"/><path d="M193 160 L200 149 L207 160Z" fill="#ffd98a"/><path d="M164 160 H236 L226 170 H174Z" fill="#ffd98a" opacity=".18"/>`,
+ROV:()=>{let h=sky('#3b3f7a','#f0a79a')+`<circle cx="300" cy="120" r="22" fill="#ffd2a0" opacity=".9"/><path d="M0 130 Q100 112 200 126 T400 120 V200 H0Z" fill="#e8eef6"/>`;
+  [[20,134,1],[60,128,1.3],[110,136,.9],[330,130,1.2],[372,136,1],[256,138,.8]].forEach(([x,y,k])=>{h+=`<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 -70 L14 -40 H8 L22 -14 H14 L28 10 H-28 L-14 -14 H-22 L-8 -40 H-14Z" fill="#1f4a3c"/><path d="M0 -70 L14 -40 H8 L22 -14 H14 L28 10 H0Z" fill="#163a2f"/><path d="M-10 -40 L0 -52 L8 -40Z M-16 -14 L0 -30 L14 -14Z" fill="#f4f8fb" opacity=".9"/><rect x="-3" y="10" width="6" height="8" fill="#4a3424"/></g>`});
+  return h+`<path d="M150 166 V136 L190 112 L230 136 V166Z" fill="#7a4a2e"/><path d="M144 138 L190 108 L236 138 L230 140 L190 116 L150 140Z" fill="#f4f8fb"/><rect x="168" y="140" width="16" height="14" fill="#ffc56b"/><rect x="198" y="140" width="16" height="14" fill="#ffc56b"/><g transform="translate(270 160)" fill="#4a3424"><path d="M0 0 h34 v-14 q-4 -8 -20 -8 q-10 0 -14 8Z"/><path d="M30 -18 l10 -10 l6 2 l-8 14Z"/><path d="M40 -28 l-4 -12 M42 -28 l6 -12 M38 -36 l-6 -2 M44 -36 l6 -2" stroke="#4a3424" stroke-width="2"/><rect x="2" y="0" width="3" height="14"/><rect x="10" y="0" width="3" height="14"/><rect x="22" y="0" width="3" height="14"/><rect x="29" y="0" width="3" height="14"/></g><rect y="182" width="400" height="18" fill="#dfe7f1"/>`},
+HEL:()=>sky('#a9cde0','#eef6f9')+`<path d="M0 150 H400 V200 H0Z" fill="#e8eef2"/>${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${110+i*4}" y="${150+i*5}" width="${180-i*8}" height="5" fill="${i%2?'#cfd9df':'#dde5ea'}"/>`).join('')}<rect x="130" y="92" width="140" height="58" fill="#f7f9fa"/><rect x="250" y="92" width="20" height="58" fill="#dfe6ea"/>${[0,1,2,3,4,5].map(i=>`<rect x="${142+i*20}" y="104" width="6" height="40" fill="#e2e9ed"/>`).join('')}<path d="M150 92 L200 74 L250 92Z" fill="#eef2f4"/><rect x="176" y="54" width="48" height="22" fill="#f7f9fa"/><path d="M172 56 Q200 4 228 56Z" fill="#3e8c6f"/><path d="M200 18 Q214 30 228 56 H200Z" fill="#2f6e57"/><rect x="198" y="2" width="4" height="16" fill="#d8b24a"/>${[136,264].map(x=>`<path d="M${x-10} 92 Q${x} 66 ${x+10} 92Z" fill="#3e8c6f"/>`).join('')}`,
+ALA:()=>sky('#8fbcd6','#eaf3f7')+`<path d="M0 120 Q80 104 160 118 T320 112 T400 116 V200 H0Z" fill="#7d8f86"/><rect y="132" width="400" height="68" fill="#2a6a88"/>${[30,80,130].map(x=>`<path d="M${x} 136 V108 L${x+20} 94 L${x+40} 108 V136Z" fill="#a8261e"/><path d="M${x+20} 94 L${x+40} 108 V136 H${x+30} V110Z" fill="#000" opacity=".15"/><rect x="${x+12}" y="116" width="16" height="20" fill="#f4efe2"/>`).join('')}<g transform="translate(200 126)"><path d="M0 22 H180 L166 42 H14Z" fill="#f4f6f8"/><path d="M14 42 H166 L162 48 H18Z" fill="#c8102e"/><rect x="30" y="4" width="120" height="18" fill="#f4f6f8"/><rect x="60" y="-10" width="70" height="14" fill="#f4f6f8"/>${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${36+i*14}" y="9" width="8" height="5" fill="#2a4a62"/>`).join('')}<rect x="96" y="-24" width="14" height="14" fill="#c8102e"/></g>${waves(170,'#cfe6ef')}`,
+EST:()=>sky('#e8b77a','#f6e3c6')+houses(['#d8a03a','#b84a32','#e3c26a','#9c3a2a','#d97a3a','#e8d4a0','#c45a32','#d8a03a','#a8432c','#e3b05a'],150,40,'gable')+`<path d="M318 150 V70 L326 20 L334 70 V150Z" fill="#3a3e44"/><path d="M326 20 L334 70 V150 H326Z" fill="#2a2d32"/>${[80,96,112,128].map(y=>`<path d="M318 ${y} h16" stroke="#e8b77a" stroke-width="2" opacity=".6"/>`).join('')}<rect y="150" width="400" height="50" fill="#245a78"/>${waves(160,'#ffe6b8')}`};
+
+const IC={
+m:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v3M5 8l2 2M19 8l-2 2"/></svg>',
+a:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>',
+n:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg>',
+tr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/></svg>',
+alt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>'};
+const SL={m:'MAÑANA',a:'TARDE',n:'NOCHE'};
+const TG={r:'reservado',p:'por reservar',o:'opcional'};
+
+const STOPS=[['AMS','25'],['COP','27'],['OSL','29'],['TRO','1'],['ROV','6'],['HEL','10'],['ALA','12'],['EST','13'],['AMS','17']];
+const stopIdx=i=>{const id=D[i][0],c=D[i][1];if(c==='MEX')return i<2?0:8;if(c==='AMS')return id.startsWith('12')?0:8;return STOPS.findIndex(s=>s[0]===c)};
+const firstDay=si=>D.findIndex((_,i)=>stopIdx(i)===si);
+
+/* rows of a day: base + added, sorted inside each slot */
+const dayRows=i=>{const id=D[i][0],m=D[i][5],a=D[i][6],n=D[i][7];const out={m:[],a:[],n:[]};
+  [['m',m],['a',a],['n',n]].forEach(([s,arr])=>arr.forEach((it,k)=>out[s].push({key:'b'+s+k,t:it[0],tx:it[1],tg:it[2],q:it[3]})));
+  (st.added[id]||[]).forEach(x=>{const a=AI[x];const t=a[4]==='día completo'?'Todo el día':a[10];out[slotOf(a[4]==='día completo'?'día completo':a[10])].push({key:x,t,tx:a[2],q:a[6],act:a})});
+  for(const s of 'man'){let prev=-1;out[s].forEach((r,j)=>{const k=tkey(r.t);r.sk=k??(r.t==='Todo el día'?0:prev+.5);prev=k??prev;r.j=j});out[s].sort((x,y)=>x.sk-y.sk||x.j-y.j)}
+  return out};
+const allRows=i=>{const r=dayRows(i);return [...r.m,...r.a,...r.n]};
+const doneKey=(i,k)=>D[i][0]+'|'+k;
+const pendingOf=i=>allRows(i).filter(r=>r.tg==='p'||(r.act&&r.act[12]&&!st.booked[r.act[0]]));
+
+let lastS='';
+function tabs(){$('tabs').innerHTML=D.map((x,i)=>{const dt=dayDate(x[0]),rows=allRows(i),dn=rows.filter(r=>st.done[doneKey(i,r.key)]).length;return `<button class="tab${rows.length&&dn===rows.length?' done':''}" role="tab" id="t${i}" data-d="${i}" aria-selected="${i===day}"><b>${dt.getDate()} ${M[dt.getMonth()]}</b><small>${esc(C[x[1]][0])}</small></button>`}).join('')}
+function progress(){const rows=allRows(day),n=rows.filter(r=>st.done[doneKey(day,r.key)]).length,tot=rows.length;const ct=$('ct'),b=$('bar');if(ct)ct.textContent=tot?n+' de '+tot+(n===1?' hecha':' hechas'):'';if(b)b.style.width=(tot?n/tot*100:0)+'%'}
+function tally(){let acts=0,pend=0,free=0;D.forEach((d,i)=>{acts+=(st.added[d[0]]||[]).length;pend+=pendingOf(i).length;const r=dayRows(i);if(C[d[1]][2])['m','a','n'].forEach(s=>{if(!r[s].length)free++})});
+  $('tally').innerHTML=`<div><b>${acts}</b>actividades elegidas</div><div><b>${pend}</b>por reservar</div><div><b>${free}</b>huecos libres</div>`}
+function renderPlan(){
+  const i=day,[id,ck,title,op,warn,,,,mv,alt,walk]=D[i],c=C[ck],dt=dayDate(id);
+  if(ck!==lastS){$('scene').innerHTML=`<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${SC[ck]()}</svg><span class="cap">${esc(c[0])}</span>`;lastS=ck}
+  const si=stopIdx(i);
+  $('route').innerHTML=STOPS.map((s,k)=>`<li class="${k===si?'on':k<si?'past':''}"><button data-stop="${k}" aria-label="Ir a ${esc(C[s[0]][0])}"><i></i>${s[0]}<small>${s[1]}</small></button></li>`).join('');
+  tabs();tally();
+  const rows=dayRows(i),pend=pendingOf(i).length;
+  const used=new Set(Object.values(st.added).flat());
+  const ideasFor=s=>A.filter(a=>a[1]===ck&&!used.has(a[0])&&slotOf(a[4]==='día completo'?'día completo':a[10])===s).sort((x,y)=>(y[8]-x[8])||((x[7]===id?0:1)-(y[7]===id?0:1))).slice(0,3);
+  const slot=s=>{const arr=rows[s];
+    const items=arr.map(r=>{const dk=doneKey(i,r.key),a=r.act;
+      const tag=a?`<span class="tg a">elegido</span>${a[12]?`<button class="tg ${st.booked[a[0]]?'r':'p'}" data-book="${a[0]}" title="Cambiar estado de reserva">${st.booked[a[0]]?'reservado':'por reservar'}</button>`:''}`:(r.tg?`<span class="tg ${r.tg}">${TG[r.tg]}</span>`:'');
+      return `<li class="item"><label for="c-${esc(dk)}"><input type="checkbox" id="c-${esc(dk)}" data-k="${esc(r.key)}"${st.done[dk]?' checked':''}><span class="hr">${esc(r.t||'—')}</span><span class="what"><span>${esc(r.tx)}</span>${tag}${r.q?`<a href="${gq(r.q)}" target="_blank" rel="noopener">Maps</a>`:''}${a?`<button class="mini" data-rm="${a[0]}">quitar</button><small>${esc(a[4])} · ${esc(a[5])}</small>`:''}</span><span class="box" aria-hidden="true"></span></label></li>`}).join('');
+    let gap='';
+    if(!arr.length&&c[2]){const sug=ideasFor(s);gap=`<div class="gap"><p>${s==='m'?'Mañana':s==='a'?'Tarde':'Noche'} libre.${sug.length?' Ideas:':' Toca «Más ideas» para ver todo lo de '+esc(c[0])+'.'}</p>${sug.length?`<div class="sug">${sug.map(a=>`<button data-quick="${a[0]}"><b>+</b>${esc(a[2])}</button>`).join('')}</div>`:''}</div>`}
+    return `<section class="slot s-${s}"><div class="sh">${IC[s]}${SL[s]}<em>${arr.length}</em></div>${arr.length?`<ul class="list">${items}</ul>`:''}${gap}</section>`};
+  const isToday=i===ti;
+  $('card').className='card'+(isToday?' today':'');
+  $('card').innerHTML=`<div class="dhead"><div class="date">${WD[dt.getDay()]}<b>${dt.getDate()}</b>${M[dt.getMonth()]}</div><div><h2>${esc(title)}</h2><p class="place">Día ${i+1} de ${D.length} · ${esc(c[0])}</p>
+    <div class="chips">${isToday?'<span class="chip hoy">HOY</span>':''}${c[2]?`<span class="chip">${esc(c[2])}</span>`:''}${c[3]?`<span class="chip">Luz ${esc(c[3])}</span>`:''}${pend?`<span class="chip pend">${pend} por reservar</span>`:''}</div></div></div>
+    <div class="wx"><b>Qué llevar:</b> ${esc(c[4])}</div>
+    <div class="op${warn?' w':''}"><b>${warn?'Ojo: ':'Mi opinión: '}</b>${esc(op)}</div>
+    <div class="prog"><div class="bar"><span id="bar"></span></div><span class="count" id="ct"></span></div>
+    ${slot('m')}${slot('a')}${slot('n')}
+    <div class="extra">${mv?`<div>${IC.tr}<span>${esc(mv)}</span></div>`:''}${alt?`<div>${IC.alt}<span><b>Alternativa:</b> ${esc(alt)}</span></div>`:''}</div>
+    <div class="links">${walk&&walk.length?`<a href="${gd(walk)}" target="_blank" rel="noopener">${IC.pin}Ruta del día en Maps</a>`:''}<a href="${gq(c[1])}" target="_blank" rel="noopener">${IC.pin}Abrir ${esc(c[0])}</a>${c[2]?`<button data-more="${ck}">${IC.bulb}Más ideas en ${esc(c[0])}</button>`:''}</div>`;
+  $('prev').disabled=i===0;$('next').disabled=i===D.length-1;
+  progress();
+  const t=$('t'+i),bx=$('tabs');if(t)bx.scrollTo({left:t.offsetLeft-bx.offsetLeft-8,behavior:'smooth'});
+}
+function go(d,lift){if(d<0||d>=D.length||d===day)return;day=d;persist();renderPlan();if(lift&&$('tabs').getBoundingClientRect().top<0)$('tabs').scrollIntoView({behavior:'smooth',block:'start'})}
+const addAct=(id,d)=>{const arr=st.added[d]||(st.added[d]=[]);if(!arr.includes(id))arr.push(id);save()};
+const rmAct=(id,d)=>{st.added[d]=(st.added[d]||[]).filter(x=>x!==id);if(!st.added[d].length)delete st.added[d];save()};
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)go(+b.dataset.d)});
+$('route').addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(b)go(firstDay(+b.dataset.stop))});
+$('card').addEventListener('click',e=>{const t=e.target;
+  const bk=t.closest('[data-book]');if(bk){e.preventDefault();const id=bk.dataset.book;if(st.booked[id])delete st.booked[id];else st.booked[id]=true;save();return}
+  const rm=t.closest('[data-rm]');if(rm){e.preventDefault();rmAct(rm.dataset.rm,D[day][0]);return}
+  const q=t.closest('[data-quick]');if(q){addAct(q.dataset.quick,D[day][0]);return}
+  const mo=t.closest('[data-more]');if(mo){fCity=mo.dataset.more;location.hash='ideas'}});
+$('card').addEventListener('change',e=>{const c=e.target;if(!c.matches('input[data-k]'))return;const k=doneKey(day,c.dataset.k);if(c.checked)st.done[k]=true;else delete st.done[k];persist();progress();tabs();if(dbDoc){const snap=JSON.parse(JSON.stringify(st));writing=writing.then(()=>dbDoc.set(snap)).catch(()=>{})}});
+$('prev').addEventListener('click',()=>go(day-1,true));
+$('next').addEventListener('click',()=>go(day+1,true));
+$('reset').addEventListener('click',()=>{allRows(day).forEach(r=>delete st.done[doneKey(day,r.key)]);save()});
+document.addEventListener('keydown',e=>{if(view!=='plan'||e.altKey||e.ctrlKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(day+1);if(e.key==='ArrowLeft')go(day-1)});
+let sx=0,sy=0;const pn=$('panel');
+pn.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+pn.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>60&&Math.abs(dy)<45)go(day+(dx<0?1:-1))},{passive:true});
+
+/* ideas view */
+let fCity='all',fCat='all';
+function renderIdeas(){
+  const cities=['all','AMS','COP','OSL','TRO','ROV','HEL','ALA','EST'];
+  $('fCity').innerHTML=cities.map(k=>`<button data-fc="${k}" aria-pressed="${fCity===k}">${k==='all'?'Todas las ciudades':esc(C[k][0])}</button>`).join('');
+  $('fCat').innerHTML=[['all','Todo'],['wish','En tu lista'],['free','Sin elegir'],...Object.entries(CAT)].map(([k,v])=>`<button data-ft="${k}" aria-pressed="${fCat===k}">${esc(v)}</button>`).join('');
+  const where=id=>Object.keys(st.added).filter(k=>st.added[k].includes(id));
+  const list=A.filter(a=>(fCity==='all'||a[1]===fCity)&&(fCat==='all'||(fCat==='wish'?a[8]:fCat==='free'?!where(a[0]).length:a[11]===fCat)));
+  $('ideas').innerHTML=list.map(a=>{const [id,c,n,d,t,p,q,sug,w]=a,opts=D.filter(x=>x[1]===c).map(x=>x[0]);const wh=where(id);
+    return `<div class="ic${w?' wish':''}"><span class="city">${esc(C[c][0])} · ${CAT[a[11]]}</span><h3>${esc(n)}${w?'<span class="wt">en tu lista</span>':''}</h3><p>${esc(d)}</p><div class="meta"><span>${esc(t)}</span><span>${esc(p)}</span>${mxn(a)?`<span>desde ≈ ${money(mxn(a))} MXN</span>`:''}${a[12]?'<span>se reserva</span>':''}<a href="${gq(q)}" target="_blank" rel="noopener">Maps</a></div>
+    <div class="row"><select id="sel-${id}" aria-label="Día para ${esc(n)}">${opts.map(k=>`<option value="${k}"${k===sug?' selected':''}>${dLabel(k)}</option>`).join('')}</select><button class="btn" data-add="${id}">Añadir</button>${wh.length?`<span class="inplan">En tu plan: ${wh.map(k=>`${dLabel(k)} <button class="mini" data-rmi="${id}" data-day="${k}">quitar</button>`).join(', ')}</span>`:''}</div></div>`}).join('')||'<p class="empty">No hay ideas con este filtro.</p>';
+}
+$('v-ideas').addEventListener('click',e=>{const t=e.target;
+  const fc=t.closest('[data-fc]');if(fc){fCity=fc.dataset.fc;renderIdeas();return}
+  const ft=t.closest('[data-ft]');if(ft){fCat=ft.dataset.ft;renderIdeas();return}
+  const ad=t.closest('[data-add]');if(ad){addAct(ad.dataset.add,$('sel-'+ad.dataset.add).value);return}
+  const rm=t.closest('[data-rmi]');if(rm)rmAct(rm.dataset.rmi,rm.dataset.day)});
+
+/* map view */
+const L=[['25 dic','MEX','AMS','avion','21:35 → 15:15 (+1)','','Aeroméxico · pase sujeto a espacio'],['27 dic','AMS','COP','pend','por comprar: vuelo o tren','','Recomendado: vuelo de mañana'],['29 dic','COP','OSL','avion','12:00 → 13:55','','SAS'],['1 ene','OSL','TRO','avion','15:25 → 16:40','','Norwegian'],['6 ene','TRO','ROV','avion','10:35 → 12:35','','Finnair'],['9 ene','ROV','HEL','tren','21:00 → 9:15 (+1)','','VR nocturno',[[65.01,25.47],[62.6,25.2],[61.5,23.76]]],['12 ene','HEL','TKU','tren','5:26 → 7:23 (Kupittaa)','','VR'],['12 ene','TKU','ALA','ferry','8:45 → 14:10','','Viking Line',[[60.2,21.3]]],['13 ene','ALA','EST','ferry','14:25 → 18:55','','Viking Line',[[59.75,19.3],[59.45,18.6]]],['17 ene','EST','AMS','avion','15:35 → 17:45','','Norwegian'],['18 ene','AMS','MEX','avion','22:00 → 3:20 (+1)','','Aeroméxico · pase sujeto a espacio']];
+const MC={avion:['#ffffff','Avión','var(--ink)'],tren:['#3be3a4','Tren','#1fb98a'],ferry:['#7ad3ff','Ferry','#3a9fd0'],pend:['#ffd27a','Por definir','#e0a030']};
+$('legs').innerHTML=L.map(l=>{const [dt,fr,to,m,tm,cf,co]=l,mc=MC[m];const link=m==='avion'?'':`<a href="${gd([C[fr][1],C[to][1]],'transit')}" target="_blank" rel="noopener">Maps</a>`;
+  return `<li><span class="dt">${dt}</span><span><b>${esc(C[fr][0])} → ${esc(C[to][0])}</b><small>${esc(tm)} · ${esc(co)}${cf?' · '+esc(cf):''}</small></span><span><span class="md" style="color:${mc[2]}">${mc[1]}</span> ${link}</span></li>`}).join('');
+const mapEl=$('map');let land=null,mapAsked=false;
+const merc=(lon,lat)=>[lon*Math.PI/180,Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))];
+const drawMap=()=>{if(!land||!mapEl.clientWidth)return;const W=mapEl.clientWidth,H=mapEl.clientHeight,small=W<520;
+  const a=merc(1.5,51),b=merc(31.5,71.2),pad=small?14:24;const k=Math.min((W-2*pad)/(b[0]-a[0]),(H-2*pad)/(b[1]-a[1]));
+  const ox=(W-k*(b[0]-a[0]))/2,oy=(H-k*(b[1]-a[1]))/2;const P=(lon,lat)=>{const m=merc(lon,lat);return[ox+(m[0]-a[0])*k,H-oy-(m[1]-a[1])*k]};const f=n=>n.toFixed(1);
+  const lp=land.map(c=>`<path d="${c.r.map(r=>'M'+r.map(q=>P(q[0],q[1]).map(f).join(',')).join('L')+'Z').join('')}" fill="${c.n?'#24465c':'#16293a'}" stroke="#0e2232" stroke-width=".8"/>`).join('');
+  const pa=P(C.AMS[6],C.AMS[5]);
+  const legs=L.map(l=>{const fr=l[1],to=l[2],m=l[3],via=l[7];
+    if(fr==='MEX'||to==='MEX'){const ey=pa[1]+(fr==='MEX'?40:70);return `<path class="fl" d="M0,${f(ey)} Q${f(pa[0]*.5)},${f(pa[1]+10)} ${f(pa[0])},${f(pa[1])}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>`}
+    const p1=P(C[fr][6],C[fr][5]),p2=P(C[to][6],C[to][5]);
+    if(m==='avion'){const mx=(p1[0]+p2[0])/2,my=(p1[1]+p2[1])/2,dx=p2[0]-p1[0],dy=p2[1]-p1[1];return `<path class="fl" d="M${f(p1[0])},${f(p1[1])} Q${f(mx-dy*.18)},${f(my+dx*.18)} ${f(p2[0])},${f(p2[1])}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>`}
+    const pts=[p1,...(via||[]).map(v=>P(v[1],v[0])),p2];
+    return `<path d="M${pts.map(q=>q.map(f).join(',')).join('L')}" fill="none" stroke="${MC[m][0]}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"${m==='ferry'?' stroke-dasharray="1 7"':m==='pend'?' stroke-dasharray="5 6"':''}/>`}).join('');
+  const lab=small?13:15;
+  const cities=Object.keys(C).filter(c=>C[c][5]).map(key=>{const c=C[key],p=P(c[6],c[5]),minor=key==='TKU',r=minor?4:(small?7:9);const si=STOPS.findIndex(s=>s[0]===key);
+    const g=`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r}" fill="${CC[key]||'#cfe0ea'}" stroke="#0b1a26" stroke-width="3"/><text x="${f(p[0]+c[7])}" y="${f(p[1]+c[8])}" text-anchor="${c[9]}" font-size="${minor?12:lab}" font-weight="${minor?500:700}" fill="#fff" style="paint-order:stroke;stroke:#0e2232;stroke-width:4px">${esc(c[0])}</text>`;
+    return si>=0?`<a href="#plan" data-mapstop="${si}" aria-label="Ver el plan en ${esc(c[0])}">${g}</a>`:g}).join('');
+  mapEl.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${lp}${legs}${cities}<text x="8" y="${f(Math.min(H-10,pa[1]+92))}" font-size="12" fill="#9fb0bc">desde y hacia México</text></svg>`};
+const roMap=new ResizeObserver(drawMap);roMap.observe(mapEl);
+mapEl.addEventListener('click',e=>{const a=e.target.closest('[data-mapstop]');if(a){day=firstDay(+a.dataset.mapstop);persist()}});
+const loadMap=()=>{if(mapAsked)return;mapAsked=true;fetch('map.json').then(r=>r.json()).then(j=>{land=Array.isArray(j)?j:[];drawMap()}).catch(()=>{const l=mapEl.querySelector('.load');if(l)l.textContent='No se pudo cargar el mapa.'})};
+
+/* pendientes view */
+const TD=['Revisar la carga del vuelo del 25 (pase sujeto a espacio)','Revisar la carga del vuelo del 18','Contratar la eSIM de Airalo para Europa','Revisar si ya se pide ETIAS (estaba previsto para finales de 2026)','Meter la licencia de conducir en la maleta (motos y karting)','Si llegas un día tarde: mover el free tour de Copenhague al 28'];
+const READY='Pasaporte vigente · licencia de conducir · tarjetas sin comisión · mapas sin conexión · ropa térmica e impermeable';
+function renderPend(){
+  const rows=[];D.forEach((d,i)=>pendingOf(i).forEach(r=>rows.push([d[0],r])));
+  $('toBook').innerHTML=rows.map(([id,r])=>`<li><span class="dt">${dLabel(id)}</span><span>${esc(r.tx)}${r.act?` <span class="small">${esc(r.act[5])}</span>`:''}</span>${r.act?`<button class="tg p" data-book="${r.act[0]}">marcar reservado</button>`:'<span></span>'}</li>`).join('')||'<li><span></span><span>Todo reservado.</span></li>';
+  $('ready').textContent='Ya listo: '+READY+'.';
+  $('todo').innerHTML=TD.map((t,k)=>`<li><label><input type="checkbox" data-td="c${k}"${st.todo['c'+k]?' checked':''}><span>${esc(t)}</span></label></li>`).join('');
+}
+$('v-pendientes').addEventListener('click',e=>{const b=e.target.closest('[data-book]');if(b){st.booked[b.dataset.book]=true;save()}});
+$('v-pendientes').addEventListener('change',e=>{const c=e.target;if(!c.dataset.td)return;if(c.checked)st.todo[c.dataset.td]=true;else delete st.todo[c.dataset.td];save()});
+
+/* views */
+let view='plan';
+const VIEWS=['plan','ideas','mapa','pendientes'];
+function renderAll(){if(view==='plan')renderPlan();else if(view==='ideas')renderIdeas();else if(view==='pendientes')renderPend();else{tally()}}
+function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'plan';
+  VIEWS.forEach(v=>{$('v-'+v).hidden=v!==view});
+  document.querySelectorAll('.nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(view==='mapa'){loadMap();requestAnimationFrame(drawMap)}
+  renderAll();window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+route();
+
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
